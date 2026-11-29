@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -40,6 +41,18 @@ public class Payment extends BaseCreatedEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Status status;
+
+    @Column(name = "payment_key", length = 200)
+    private String paymentKey;
+
+    @Column(name = "paid_at")
+    private LocalDateTime paidAt;
+
+    public void markPaid(String paymentKey, LocalDateTime paidAt) {
+        this.paymentKey = paymentKey;
+        this.paidAt = paidAt;
+        this.status = Status.PAID;
+    }
 
     public static Payment prepareTossPayment(long reservationId, String orderId, BigDecimal amount) {
         Payment payment = new Payment();

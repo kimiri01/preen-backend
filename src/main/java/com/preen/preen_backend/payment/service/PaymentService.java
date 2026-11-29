@@ -1,7 +1,11 @@
 package com.preen.preen_backend.payment.service;
 
 import com.preen.preen_backend.common.exception.BusinessException;
+import com.preen.preen_backend.payment.client.TossPaymentClient;
+import com.preen.preen_backend.payment.client.TossPaymentClient.Approval;
+import com.preen.preen_backend.payment.dto.PaymentDtos.ConfirmRequest;
 import com.preen.preen_backend.payment.dto.PaymentDtos.PrepareResponse;
+import com.preen.preen_backend.payment.dto.PaymentDtos.ConfirmResponse;
 import com.preen.preen_backend.payment.entity.Payment;
 import com.preen.preen_backend.payment.entity.Payment.Status;
 import com.preen.preen_backend.payment.exception.PaymentErrorCode;
@@ -10,6 +14,9 @@ import com.preen.preen_backend.payment.repository.PaymentReservationRepository;
 import com.preen.preen_backend.payment.repository.PaymentReservationRepository.PaymentReservation;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,17 +27,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class PaymentService {
     private final PaymentReservationRepository reservations;
     private final PaymentRepository payments;
+    private final TossPaymentClient tossPaymentClient;
 
     @Transactional
     public PrepareResponse preparePayment(long userId, long reservationId) {
         PaymentReservation reservation = reservations.findOwnedReservationForUpdate(reservationId, userId)
                 .orElseThrow(() -> new BusinessException(PaymentErrorCode.PAYMENT_RESERVATION_NOT_FOUND));
-        if (!reservation.holdExpiresAt().isAfter(LocalDateTime.now())) {
-            throw new BusinessException(PaymentErrorCode.PAYMENT_RESERVATION_EXPIRED);
-        }
-        if (!"PENDING".equals(reservation.status())) {
-            throw new BusinessException(PaymentErrorCode.PAYMENT_RESERVATION_NOT_PENDING);
-        }
+        validateReservationPayable(reservation);
 
         BigDecimal amount = reservation.totalPrice().stripTrailingZeros();
         if (amount.signum() <= 0 || amount.scale() > 0) {
@@ -44,5 +47,63 @@ public class PaymentService {
             throw new BusinessException(PaymentErrorCode.PAYMENT_INVALID_AMOUNT);
         }
         return new PrepareResponse(payment.getOrderId(), payment.getAmount(), "PREEN 예약 " + reservation.reservationNo());
+    }
+
+    @Transactional
+    public ConfirmResponse confirmPayment(long userId, ConfirmRequest request) {
+        long reservationId = payments.findReservationIdByOrderId(request.orderId())
+                .orElseThrow(() -> new BusinessException(PaymentErrorCode.PAYMENT_ORDER_NOT_FOUND));
+        PaymentReservation reservation = reservations.findOwnedReservationForUpdate(reservationId, userId)
+                .orElseThrow(() -> new BusinessException(PaymentErrorCode.PAYMENT_ORDER_NOT_FOUND));
+
+        // 만료 처리와 같은 예약 행을 먼저 잠그고, 잠금 이후의 결제 상태를 읽는다.
+        Payment payment = payments.findByOrderIdForUpdate(request.orderId())
+                .orElseThrow(() -> new BusinessException(PaymentErrorCode.PAYMENT_ORDER_NOT_FOUND));
+        if (payment.getAmount().compareTo(request.amount()) != 0
+                || reservation.totalPrice().compareTo(payment.getAmount()) != 0) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_INVALID_AMOUNT);
+        }
+        if (payment.getStatus() == Status.PAID) {
+            if (!request.paymentKey().equals(payment.getPaymentKey())) {
+                throw new BusinessException(PaymentErrorCode.PAYMENT_CONFIRM_MISMATCH);
+            }
+            if (!"CONFIRMED".equals(reservation.status())) {
+                throw new BusinessException(PaymentErrorCode.PAYMENT_ORDER_NOT_READY);
+            }
+            return confirmedResponse(payment);
+        }
+
+        validateReservationPayable(reservation);
+        if (payment.getStatus() != Status.READY || !"TOSS_PAYMENTS".equals(payment.getPgProvider())) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_ORDER_NOT_READY);
+        }
+        List<Long> inventoryIds = reservations.findHeldInventoryIds(reservationId);
+        if (reservation.nights() <= 0 || inventoryIds.size() != reservation.nights()) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_HOLD_UNAVAILABLE);
+        }
+
+        Approval approval = tossPaymentClient.confirm(request);
+        if (!"DONE".equals(approval.status()) || approval.approvedAt() == null) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_NOT_DONE);
+        }
+        payment.markPaid(approval.paymentKey(),
+                approval.approvedAt().atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime());
+        reservations.confirmReservation(reservationId, userId, inventoryIds);
+        return confirmedResponse(payment);
+    }
+
+    private ConfirmResponse confirmedResponse(Payment payment) {
+        OffsetDateTime approvedAt = payment.getPaidAt().atZone(ZoneId.systemDefault()).toOffsetDateTime();
+        return new ConfirmResponse(payment.getReservationId(), payment.getOrderId(),
+                payment.getAmount(), "CONFIRMED", approvedAt);
+    }
+
+    private void validateReservationPayable(PaymentReservation reservation) {
+        if (!reservation.holdExpiresAt().isAfter(LocalDateTime.now())) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_RESERVATION_EXPIRED);
+        }
+        if (!"PENDING".equals(reservation.status())) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_RESERVATION_NOT_PENDING);
+        }
     }
 }
