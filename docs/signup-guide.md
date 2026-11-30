@@ -107,7 +107,7 @@ common/security/SecurityConfig
 ./gradlew integrationTest
 ```
 
-`integrationTest`는 설정된 MySQL에 연결합니다. Flyway 마이그레이션으로 테이블과 약관 마스터를 반영하고, 테스트에서 생성한 회원·인증 데이터는 롤백합니다. 실제 메일 발송은 사용자 화면이나 Postman에서 확인합니다.
+`integrationTest`는 설정된 MySQL에 연결합니다. 테이블과 약관 마스터가 미리 만들어진 로컬 MySQL이 필요하고(`db/migration`의 SQL을 번호 순서대로 실행), 테스트에서 생성한 회원·인증 데이터는 롤백합니다. **공용 RDS를 가리킨 상태에서는 실행하지 않습니다.** 실제 메일 발송은 사용자 화면이나 Postman에서 확인합니다.
 
 ```sql
 SELECT id, role, status FROM preen_dev.users ORDER BY id DESC;
