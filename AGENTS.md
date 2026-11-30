@@ -185,7 +185,7 @@ public class ReviewSecurityRules implements SecurityRuleContributor {
 
 ## 8. DB 변경 (공용 RDS)
 
-팀 전체가 AWS RDS 공용 DB 하나를 쓴다. 그래서 Flyway 자동 실행은 꺼져 있다 (`spring.flyway.enabled=false`). 자세한 절차는 `docs/db-migration-guide.md`를 따른다.
+팀 전체가 AWS RDS 공용 DB 하나를 쓴다. 그래서 Flyway는 쓰지 않는다 (라이브러리·설정 없음). 자세한 절차는 `docs/db-migration-guide.md`를 따른다.
 
 - `spring.jpa.hibernate.ddl-auto=validate`다. Entity와 RDS 테이블 구조가 다르면 서버가 켜지지 않는다. JPA가 테이블을 자동으로 만들게(`update`, `create`) 바꾸지 않는다.
 - 테이블 변경 SQL은 `src/main/resources/db/migration`에 `V<번호>__<설명>.sql`로 기록한다. 번호는 폴더의 가장 큰 번호 + 1이다 (날짜 형식은 쓰지 않는다). 예: `V106__add_reservation_memo.sql`
@@ -193,7 +193,7 @@ public class ReviewSecurityRules implements SecurityRuleContributor {
 - **순서: RDS에 SQL 실행 → 그다음 Entity 코드를 develop에 merge.** 순서가 반대면 코드를 받은 팀원 모두의 서버가 켜지지 않는다.
 - 새 컬럼에 `NOT NULL`을 붙이면 `DEFAULT` 값도 함께 넣는다. 기본값이 없으면 아직 옛날 코드를 쓰는 팀원의 저장 기능에서 오류가 난다.
 - 이미 RDS에 실행하고 develop에 올라간 SQL 파일은 수정하지 않는다. 바꿀 내용은 `ALTER TABLE`이 들어간 새 파일로 추가한다.
-- 공용 RDS에서 Flyway를 다시 켜지 않는다. `DROP DATABASE`, `DROP TABLE`, `TRUNCATE` 같은 SQL은 만들지도 권하지도 않는다.
+- Flyway를 다시 추가하지 않는다. `DROP DATABASE`, `DROP TABLE`, `TRUNCATE` 같은 SQL은 만들지도 권하지도 않는다.
 - Entity의 컬럼 이름·타입을 SQL과 똑같이 맞춘다.
 - SQL은 🟢 추가(새 테이블, NULL 허용·DEFAULT 있는 컬럼)와 🔴 변경·삭제(컬럼 삭제·이름·타입 변경, DEFAULT 없는 NOT NULL)로 나눠서 사용자에게 알린다. 🔴는 팀원 모두가 그 컬럼을 쓰지 않는 코드로 바꾼 뒤에 실행해야 한다. 가능하면 🟢 추가 방식으로 설계한다.
 - 공용 데이터(메인용 예시 숙소 1~36번, 카테고리·지역)는 수정·삭제하는 SQL이나 코드를 만들지 않는다.

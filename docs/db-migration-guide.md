@@ -1,7 +1,7 @@
 # DB 변경 팀 규칙 (공용 RDS)
 
 팀 전체가 강사님이 만들어 준 **AWS RDS 공용 DB 하나**를 같이 씁니다.
-그래서 서버가 켜질 때 SQL을 자동으로 실행하는 **Flyway는 꺼 두었습니다** (`spring.flyway.enabled=false`).
+그래서 서버가 켜질 때 SQL을 자동으로 실행하는 **Flyway는 쓰지 않습니다** (라이브러리와 설정을 모두 지웠습니다).
 테이블 변경은 **공용 RDS에 SQL을 직접 실행**하고, 실행한 SQL은 **파일로 기록**만 남깁니다.
 
 `spring.jpa.hibernate.ddl-auto=validate`는 그대로입니다.
@@ -26,7 +26,7 @@ Entity와 RDS 테이블 구조가 다르면 서버가 켜지지 않으니, 아�
 
 ## SQL 종류별 위험도
 
-여러 명이 서버를 동시에 켜는 것은 괜찮습니다. (Flyway가 꺼져 있어서 서버는 DB를 읽기만 합니다)
+여러 명이 서버를 동시에 켜는 것은 괜찮습니다. (서버는 켜질 때 DB 구조를 확인만 하고 바꾸지 않습니다)
 순서를 지켜야 하는 순간은 **RDS에 SQL을 실행할 때**입니다.
 
 | 종류 | 예시 | 다른 팀원에게 영향 | 실행 방법 |
@@ -59,7 +59,7 @@ DB가 하나라서 내가 넣거나 지운 데이터가 다른 팀원 화면에�
   (기본값이 없으면, 아직 옛날 코드를 쓰는 팀원의 저장 기능에서 오류가 납니다.)
 - 컬럼을 지우거나 이름을 바꾸는 SQL은 **팀원 모두가 그 컬럼을 쓰지 않는 코드로 바꾼 뒤에** 실행합니다.
 - Entity(`@Entity`)의 컬럼 이름·타입을 SQL과 똑같이 맞춥니다.
-- **공용 RDS에서 Flyway를 다시 켜지 않습니다.** 직접 실행한 SQL을 Flyway가 한 번 더 실행하려다 오류가 납니다.
+- **Flyway를 다시 추가하지 않습니다.** 직접 실행한 SQL을 Flyway가 한 번 더 실행하려다 오류가 납니다.
 - **공용 RDS에서 `DROP DATABASE`, `DROP TABLE`, `TRUNCATE`를 실행하지 않습니다.** 팀 전체 데이터가 사라집니다.
 - 통합 테스트(`./gradlew integrationTest`)는 DB에 테스트 데이터를 저장하므로 **공용 RDS를 가리킨 상태에서 실행하지 않습니다.**
 
@@ -71,26 +71,24 @@ DB가 하나라서 내가 넣거나 지운 데이터가 다른 팀원 화면에�
 
 ## 내 SQL 파일이 RDS에 실행됐는지 확인하기
 
-Flyway를 끄기 전에는 서버를 켜면 SQL이 자동으로 실행됐습니다. 그래서 내 SQL이 이미 실행됐을 수도 있습니다.
+예전 브랜치에서는 서버를 켜면 Flyway가 SQL을 자동으로 실행했습니다. 그래서 내 SQL이 이미 RDS에 반영됐을 수도 있습니다.
 
 1. 내 브랜치에만 있는 SQL 파일 확인 (백엔드 폴더에서)
    ```bash
    git diff --name-only develop -- src/main/resources/db/migration
    ```
    아무것도 안 나오면 해당 없음입니다.
-2. 파일이 있으면 RDS에 실행됐는지 확인 (MySQL Workbench)
+2. 파일이 있으면, 그 SQL이 만드는 테이블·컬럼이 RDS에 있는지 확인 (MySQL Workbench)
    ```sql
-   SELECT version, description, installed_on
-   FROM flyway_schema_history
-   ORDER BY installed_rank;
+   SHOW TABLES LIKE '테이블이름';
+   SHOW COLUMNS FROM 테이블이름;
    ```
-   `flyway_schema_history`는 Flyway가 그동안 자동 실행한 SQL을 적어 둔 기록표입니다.
 
 | 내 상황 | develop을 받고 서버를 켜면 | 할 일 |
 | --- | --- | --- |
 | 새 SQL 파일 없음 | 잘 켜짐 | 없음 |
-| 새 SQL이 있고, 기록표에 있음 (이미 실행됨) | 잘 켜짐 | SQL 파일은 기록용으로 그대로 둠 |
-| 새 SQL이 있고, 기록표에 없음 (아직 실행 안 됨) | `missing table/column` 오류로 내 서버만 안 켜짐 | 팀에 공지 → RDS에 직접 실행 → 다시 켜기 |
+| 새 SQL이 있고, 테이블·컬럼이 RDS에 있음 (이미 반영됨) | 잘 켜짐 | SQL 파일은 기록용으로 그대로 둠 |
+| 새 SQL이 있고, RDS에 없음 (아직 실행 안 됨) | `missing table/column` 오류로 내 서버만 안 켜짐 | 팀에 공지 → RDS에 직접 실행 → 다시 켜기 |
 | 다른 사람과 번호가 겹침 | 서버는 켜짐 | develop에 나중에 merge하는 사람이 다음 번호로 이름 변경 |
 
 ## 새 DB를 처음부터 만들어야 할 때 (정식 AWS 이전 등)
