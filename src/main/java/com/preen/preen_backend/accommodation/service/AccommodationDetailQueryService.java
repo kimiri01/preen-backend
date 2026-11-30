@@ -2,10 +2,8 @@ package com.preen.preen_backend.accommodation.service;
 
 import java.util.List;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.preen.preen_backend.accommodation.domain.Accommodation;
 import com.preen.preen_backend.accommodation.domain.AccommodationCategory;
@@ -13,6 +11,8 @@ import com.preen.preen_backend.accommodation.domain.AccommodationImage;
 import com.preen.preen_backend.accommodation.domain.Amenity;
 import com.preen.preen_backend.accommodation.domain.Region;
 import com.preen.preen_backend.accommodation.dto.AccommodationDetailResponse;
+import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
+import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.AmenityRepository;
@@ -41,7 +41,7 @@ public class AccommodationDetailQueryService {
 	public AccommodationDetailResponse getDetail(Long id) {
 		Accommodation accommodation = accommodationRepository.findById(id)
 				.filter(Accommodation::isListed)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "숙소를 찾을 수 없습니다."));
+				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND));
 
 		String categoryName = categoryRepository.findById(accommodation.getCategoryId())
 				.map(AccommodationCategory::getName)
