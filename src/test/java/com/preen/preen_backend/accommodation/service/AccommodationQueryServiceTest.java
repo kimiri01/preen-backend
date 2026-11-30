@@ -35,7 +35,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.preen.preen_backend.accommodation.domain.Accommodation;
 import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
@@ -45,6 +44,8 @@ import com.preen.preen_backend.accommodation.domain.Region;
 import com.preen.preen_backend.accommodation.dto.AccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.CategoryResponse;
 import com.preen.preen_backend.accommodation.dto.RegionResponse;
+import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
+import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.CategoryRepository;
@@ -115,13 +116,13 @@ class AccommodationQueryServiceTest {
 	void getAccommodationsRejectsTooLongKeyword() {
 		String keyword = "가".repeat(101);
 
-		assertBadRequest(() -> service.getAccommodations(keyword, null, null, null, null, null, 0, 8));
+		assertSearchError(AccommodationErrorCode.SEARCH_KEYWORD_TOO_LONG, () -> service.getAccommodations(keyword, null, null, null, null, null, 0, 8));
 	}
 
 	@Test
 	@DisplayName("인원이 1명보다 적으면 400 오류가 난다")
 	void getAccommodationsRejectsGuestCountBelowOne() {
-		assertBadRequest(() -> service.getAccommodations(null, null, null, 0, null, null, 0, 8));
+		assertSearchError(AccommodationErrorCode.INVALID_GUEST_COUNT, () -> service.getAccommodations(null, null, null, 0, null, null, 0, 8));
 	}
 
 	@Test
@@ -129,8 +130,8 @@ class AccommodationQueryServiceTest {
 	void getAccommodationsRejectsHalfDateRange() {
 		LocalDate date = LocalDate.of(2026, 12, 1);
 
-		assertBadRequest(() -> service.getAccommodations(null, null, null, null, date, null, 0, 8));
-		assertBadRequest(() -> service.getAccommodations(null, null, null, null, null, date, 0, 8));
+		assertSearchError(AccommodationErrorCode.INCOMPLETE_DATE_RANGE, () -> service.getAccommodations(null, null, null, null, date, null, 0, 8));
+		assertSearchError(AccommodationErrorCode.INCOMPLETE_DATE_RANGE, () -> service.getAccommodations(null, null, null, null, null, date, 0, 8));
 	}
 
 	@Test
@@ -138,8 +139,8 @@ class AccommodationQueryServiceTest {
 	void getAccommodationsRejectsCheckOutNotAfterCheckIn() {
 		LocalDate checkIn = LocalDate.of(2026, 12, 1);
 
-		assertBadRequest(() -> service.getAccommodations(null, null, null, null, checkIn, checkIn, 0, 8));
-		assertBadRequest(() -> service.getAccommodations(null, null, null, null, checkIn, checkIn.minusDays(1), 0, 8));
+		assertSearchError(AccommodationErrorCode.INVALID_DATE_RANGE, () -> service.getAccommodations(null, null, null, null, checkIn, checkIn, 0, 8));
+		assertSearchError(AccommodationErrorCode.INVALID_DATE_RANGE, () -> service.getAccommodations(null, null, null, null, checkIn, checkIn.minusDays(1), 0, 8));
 	}
 
 	// ===== 검색 조건을 Repository에 맞게 넘기는지 =====
@@ -258,10 +259,11 @@ class AccommodationQueryServiceTest {
 
 	// ===== 테스트 도우미 =====
 
-	/** 잘못된 조건이면 400 오류가 나고, DB 검색은 하지 않는지 확인합니다. */
-	private void assertBadRequest(Runnable call) {
-		ResponseStatusException exception = assertThrows(ResponseStatusException.class, call::run);
-		assertEquals(400, exception.getStatusCode().value());
+	/** 잘못된 조건이면 해당 오류 코드(400)가 나고, DB 검색은 하지 않는지 확인합니다. */
+	private void assertSearchError(AccommodationErrorCode expected, Runnable call) {
+		BusinessException exception = assertThrows(BusinessException.class, call::run);
+		assertEquals(expected, exception.getErrorCode());
+		assertEquals(400, expected.status().value());
 		verify(accommodationRepository, never()).search(any(), any(), any(), any(), any(), anyBoolean(), any(),
 				any(), anyLong(), any());
 	}

@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.preen.preen_backend.accommodation.domain.Accommodation;
 import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
@@ -34,6 +33,8 @@ import com.preen.preen_backend.accommodation.domain.AccommodationImage;
 import com.preen.preen_backend.accommodation.domain.Amenity;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationCreateRequest;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationCreateResponse;
+import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
+import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.repository.AccommodationAmenityRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
@@ -93,7 +94,7 @@ class HostAccommodationCommandServiceTest {
 	void createRejectsNonHost() {
 		when(hostAccountRepository.countActiveHost(HOST_USER_ID)).thenReturn(0L);
 
-		assertStatus(403, () -> service.create(HOST_USER_ID, request()));
+		assertError(AccommodationErrorCode.HOST_ONLY, () -> service.create(HOST_USER_ID, request()));
 		verifyNothingSaved();
 	}
 
@@ -102,7 +103,7 @@ class HostAccommodationCommandServiceTest {
 	void createRejectsHostWithoutApprovedBusiness() {
 		when(hostAccountRepository.findApprovedHostBusinessId(HOST_USER_ID)).thenReturn(Optional.empty());
 
-		assertStatus(403, () -> service.create(HOST_USER_ID, request()));
+		assertError(AccommodationErrorCode.HOST_BUSINESS_NOT_APPROVED, () -> service.create(HOST_USER_ID, request()));
 		verifyNothingSaved();
 	}
 
@@ -113,7 +114,7 @@ class HostAccommodationCommandServiceTest {
 	void createRejectsUnknownRegion() {
 		when(regionRepository.existsById(1L)).thenReturn(false);
 
-		assertStatus(400, () -> service.create(HOST_USER_ID, request()));
+		assertError(AccommodationErrorCode.REGION_NOT_FOUND, () -> service.create(HOST_USER_ID, request()));
 		verifyNothingSaved();
 	}
 
@@ -122,7 +123,7 @@ class HostAccommodationCommandServiceTest {
 	void createRejectsUnknownCategory() {
 		when(categoryRepository.existsById(2L)).thenReturn(false);
 
-		assertStatus(400, () -> service.create(HOST_USER_ID, request()));
+		assertError(AccommodationErrorCode.CATEGORY_NOT_FOUND, () -> service.create(HOST_USER_ID, request()));
 		verifyNothingSaved();
 	}
 
@@ -132,7 +133,7 @@ class HostAccommodationCommandServiceTest {
 		// 편의시설 2개를 보냈는데 DB에는 1개만 있다
 		when(amenityRepository.findAllById(any())).thenReturn(List.of(amenity()));
 
-		assertStatus(400, () -> service.create(HOST_USER_ID, request()));
+		assertError(AccommodationErrorCode.AMENITY_NOT_FOUND, () -> service.create(HOST_USER_ID, request()));
 		verifyNothingSaved();
 	}
 
@@ -218,9 +219,9 @@ class HostAccommodationCommandServiceTest {
 				List.of(3L, 4L, 3L));
 	}
 
-	private static void assertStatus(int status, Runnable call) {
-		ResponseStatusException exception = assertThrows(ResponseStatusException.class, call::run);
-		assertEquals(status, exception.getStatusCode().value());
+	private static void assertError(AccommodationErrorCode expected, Runnable call) {
+		BusinessException exception = assertThrows(BusinessException.class, call::run);
+		assertEquals(expected, exception.getErrorCode());
 	}
 
 	private void verifyNothingSaved() {

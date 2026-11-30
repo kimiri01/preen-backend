@@ -21,7 +21,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.BeanUtils;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.preen.preen_backend.accommodation.domain.Accommodation;
 import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
@@ -30,6 +29,8 @@ import com.preen.preen_backend.accommodation.domain.AccommodationImage;
 import com.preen.preen_backend.accommodation.domain.Amenity;
 import com.preen.preen_backend.accommodation.domain.Region;
 import com.preen.preen_backend.accommodation.dto.AccommodationDetailResponse;
+import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
+import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.AmenityRepository;
@@ -99,9 +100,9 @@ class AccommodationDetailQueryServiceTest {
 		when(accommodationRepository.findById(ACCOMMODATION_ID)).thenReturn(Optional.empty());
 
 		// when & then: 조회하면 404 오류가 난다
-		ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+		BusinessException exception = assertThrows(BusinessException.class,
 				() -> service.getDetail(ACCOMMODATION_ID));
-		assertEquals(404, exception.getStatusCode().value());
+		assertEquals(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND, exception.getErrorCode()); // 404
 	}
 
 	@Test
@@ -112,9 +113,9 @@ class AccommodationDetailQueryServiceTest {
 			when(accommodationRepository.findById(ACCOMMODATION_ID)).thenReturn(Optional.of(accommodation(status)));
 
 			// when & then: 404 오류가 난다
-			ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+			BusinessException exception = assertThrows(BusinessException.class,
 					() -> service.getDetail(ACCOMMODATION_ID));
-			assertEquals(404, exception.getStatusCode().value());
+			assertEquals(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND, exception.getErrorCode()); // 404
 		}
 		// 공개 숙소가 아니면 카테고리·사진 같은 추가 조회를 하지 않아야 한다
 		verify(categoryRepository, never()).findById(any());
