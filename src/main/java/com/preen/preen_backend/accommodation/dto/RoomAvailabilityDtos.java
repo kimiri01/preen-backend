@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+/** 숙소 상세의 기간별 객실 예약 가능 여부·요금 조회 응답 (GET /api/accommodations/{id}/availability). */
 public final class RoomAvailabilityDtos {
 
     private RoomAvailabilityDtos(){
@@ -28,6 +29,7 @@ public final class RoomAvailabilityDtos {
             String imageUrl
     ) { }
 
+    /** 조회 기간과 객실별 결과. 활성 객실이 없으면 rooms는 빈 목록. */
     public record AvailabilityResponse(
             Long accommodationId, LocalDate checkIn, LocalDate checkOut, int nights,
             List<RoomAvailability> rooms){ }
