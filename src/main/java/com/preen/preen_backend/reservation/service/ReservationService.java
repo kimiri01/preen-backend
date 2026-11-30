@@ -5,6 +5,7 @@ import com.preen.preen_backend.accommodation.dto.RefundPolicyResponse;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.inventory.service.InventoryService;
+import com.preen.preen_backend.payment.service.PaymentQueryService;
 import com.preen.preen_backend.reservation.domain.ReservationPriceItem;
 import com.preen.preen_backend.reservation.domain.ReservationPriceItem.ItemType;
 import com.preen.preen_backend.reservation.domain.ReservationStatusHistory;
@@ -66,6 +67,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
         private final AccommodationQueryService accommodationQueryService;
         private final InventoryService inventoryService;
         private final RefundInfoProvider refundInfoProvider;
+        private final PaymentQueryService paymentQueryService;
         private final ApplicationEventPublisher eventPublisher;
         private final TransactionTemplate transactionTemplate;
         private final ReservationProperties properties;
@@ -130,7 +132,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
                     .reduce(BigDecimal.ZERO, BigDecimal::add));
 
             recordHistory(reservation.getId(), userId, null, Status.PENDING, "예약 생성", now);
-            return toResponse(reservation, items, room, null);
+            return toResponse(reservation, items, room, null, null);
         }
 
         // ---------- 조회 ----------
@@ -231,20 +233,24 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
                     .collect(Collectors.groupingBy(ReservationPriceItem::getReservationId));
             Map<Long, RefundInfo> refunds = refundInfoProvider.findByReservationIds(ids);
             return PageResponse.of(page, r -> toResponse(r, items.getOrDefault(r.getId(), List.of()),
-                    accommodationQueryService.getRoomInfo(r.getRoomId()), refunds.get(r.getId())));
+                    accommodationQueryService.getRoomInfo(r.getRoomId()), refunds.get(r.getId()), null));
         }
 
 
 
         private ReservationResponse toResponse(Reservation reservation) {
+            Long reservationId = reservation.getId();
+            LocalDateTime approvedAt = paymentQueryService.findLatestPaidAt(reservationId)
+                    .orElse(null);
             return toResponse(reservation,
-                    priceItemRepository.findByReservationIdInOrderByIdAsc(List.of(reservation.getId())),
+                    priceItemRepository.findByReservationIdInOrderByIdAsc(List.of(reservationId)),
                     accommodationQueryService.getRoomInfo(reservation.getRoomId()),
-                    refundInfoProvider.findByReservationIds(List.of(reservation.getId())).get(reservation.getId()));
+                    refundInfoProvider.findByReservationIds(List.of(reservationId)).get(reservationId),
+                    approvedAt);
         }
 
         private ReservationResponse toResponse(Reservation r, List<ReservationPriceItem> items, RoomInfo room,
-                                               RefundInfo refund) {
+                                               RefundInfo refund, LocalDateTime approvedAt) {
             JsonNode policy;
             try {
                 policy = objectMapper.readTree(r.getRefundPolicySnapshot());
@@ -254,7 +260,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             return new ReservationResponse(r.getId(), r.getReservationNo(), room.accommodationId(),
                     room.accommodationName(), room.roomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(),
                     r.getGuestCount(), r.getGuestName(), r.getGuestPhone(), r.getTotalPrice(), r.getStatus().name(),
-                    r.getHoldExpiresAt(), r.getCancelledAt(), r.getCreatedAt(),
+                    r.getHoldExpiresAt(), r.getCancelledAt(), r.getCreatedAt(), approvedAt,
                     items.stream().map(i -> new PriceItemResponse(i.getItemType().name(), i.getName(), i.getAmount()))
                             .toList(),
                     policy, refund);

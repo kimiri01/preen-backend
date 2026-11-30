@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class PaymentService {
+public class PaymentCommandService {
     private final PaymentReservationRepository reservations;
     private final PaymentRepository payments;
     private final TossPaymentClient tossPaymentClient;
@@ -36,7 +36,8 @@ public class PaymentService {
         validateReservationPayable(reservation);
 
         BigDecimal amount = reservation.totalPrice().stripTrailingZeros();
-        if (amount.signum() <= 0 || amount.scale() > 0) {
+        boolean invalidAmount = amount.signum() <= 0 || amount.scale() > 0;
+        if (invalidAmount) {
             throw new BusinessException(PaymentErrorCode.PAYMENT_INVALID_AMOUNT);
         }
 
@@ -59,8 +60,9 @@ public class PaymentService {
         // 만료 처리와 같은 예약 행을 먼저 잠그고, 잠금 이후의 결제 상태를 읽는다.
         Payment payment = payments.findByOrderIdForUpdate(request.orderId())
                 .orElseThrow(() -> new BusinessException(PaymentErrorCode.PAYMENT_ORDER_NOT_FOUND));
-        if (payment.getAmount().compareTo(request.amount()) != 0
-                || reservation.totalPrice().compareTo(payment.getAmount()) != 0) {
+        boolean amountMismatch = payment.getAmount().compareTo(request.amount()) != 0
+                || reservation.totalPrice().compareTo(payment.getAmount()) != 0;
+        if (amountMismatch) {
             throw new BusinessException(PaymentErrorCode.PAYMENT_INVALID_AMOUNT);
         }
         if (payment.getStatus() == Status.PAID) {
@@ -74,16 +76,20 @@ public class PaymentService {
         }
 
         validateReservationPayable(reservation);
-        if (payment.getStatus() != Status.READY || !"TOSS_PAYMENTS".equals(payment.getPgProvider())) {
+        boolean readyTossPayment = payment.getStatus() == Status.READY
+                && "TOSS_PAYMENTS".equals(payment.getPgProvider());
+        if (!readyTossPayment) {
             throw new BusinessException(PaymentErrorCode.PAYMENT_ORDER_NOT_READY);
         }
         List<Long> inventoryIds = reservations.findHeldInventoryIds(reservationId);
-        if (reservation.nights() <= 0 || inventoryIds.size() != reservation.nights()) {
+        boolean holdCoversStay = reservation.nights() > 0 && inventoryIds.size() == reservation.nights();
+        if (!holdCoversStay) {
             throw new BusinessException(PaymentErrorCode.PAYMENT_HOLD_UNAVAILABLE);
         }
 
         Approval approval = tossPaymentClient.confirm(request);
-        if (!"DONE".equals(approval.status()) || approval.approvedAt() == null) {
+        boolean approvalCompleted = "DONE".equals(approval.status()) && approval.approvedAt() != null;
+        if (!approvalCompleted) {
             throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_NOT_DONE);
         }
         payment.markPaid(approval.paymentKey(),

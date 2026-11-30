@@ -17,5 +17,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("select p from Payment p where p.orderId = :orderId")
     Optional<Payment> findByOrderIdForUpdate(@Param("orderId") String orderId);
 
+    Optional<Payment> findFirstByReservationIdAndPaidAtIsNotNullOrderByPaidAtDesc(long reservationId);
+
     Optional<Payment> findFirstByReservationIdAndStatusOrderByIdDesc(long reservationId, Status status);
 }
