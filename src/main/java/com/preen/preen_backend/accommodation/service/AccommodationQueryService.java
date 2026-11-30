@@ -15,10 +15,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
 import com.preen.preen_backend.accommodation.domain.AccommodationCategory;
@@ -27,6 +25,8 @@ import com.preen.preen_backend.accommodation.domain.Region;
 import com.preen.preen_backend.accommodation.dto.AccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.CategoryResponse;
 import com.preen.preen_backend.accommodation.dto.RegionResponse;
+import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
+import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.CategoryRepository;
@@ -75,11 +75,10 @@ public class AccommodationQueryService {
 	public PageResponse<AccommodationSummaryResponse> getAccommodations(String keyword, Long categoryId,
 																		Long regionId, Integer guestCount, LocalDate checkIn, LocalDate checkOut, int page, int size) {
 		if (keyword != null && keyword.length() > MAX_KEYWORD_LENGTH) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-					"검색어는 " + MAX_KEYWORD_LENGTH + "자 이하여야 합니다.");
+			throw new BusinessException(AccommodationErrorCode.SEARCH_KEYWORD_TOO_LONG);
 		}
 		if (guestCount != null && guestCount < 1) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "인원은 1명 이상이어야 합니다.");
+			throw new BusinessException(AccommodationErrorCode.INVALID_GUEST_COUNT);
 		}
 		int safePage = Math.max(page, 0);
 		int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
@@ -89,10 +88,10 @@ public class AccommodationQueryService {
 		boolean dateFilter = checkIn != null || checkOut != null;
 		if (dateFilter) {
 			if (checkIn == null || checkOut == null) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "checkIn과 checkOut은 함께 보내야 합니다.");
+				throw new BusinessException(AccommodationErrorCode.INCOMPLETE_DATE_RANGE);
 			}
 			if (!checkOut.isAfter(checkIn)) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "checkOut은 checkIn보다 뒤여야 합니다.");
+				throw new BusinessException(AccommodationErrorCode.INVALID_DATE_RANGE);
 			}
 		}
 		long nights = dateFilter ? ChronoUnit.DAYS.between(checkIn, checkOut) : 0;
@@ -157,10 +156,10 @@ public class AccommodationQueryService {
 
 	public RoomInfo getRoomInfo(Long roomId) {
 		Room room = roomRepository.findById(roomId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "객실을 찾을 수 없습니다."));
+				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.ROOM_NOT_FOUND));
 
 		Accommodation accommodation = accommodationRepository.findById(room.getAccommodationId())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "숙소를 찾을 수 없습니다."));
+				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND));
 
 		return toRoomInfo(room, accommodation);
 	}
