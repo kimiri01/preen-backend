@@ -11,7 +11,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -27,6 +26,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -56,18 +58,21 @@ import com.preen.preen_backend.common.response.PageResponse;
  */
 class AccommodationQueryServiceTest {
 
-	private final CategoryRepository categoryRepository = mock(CategoryRepository.class);
-	private final RegionRepository regionRepository = mock(RegionRepository.class);
-	private final AccommodationRepository accommodationRepository = mock(AccommodationRepository.class);
-	private final AccommodationImageRepository accommodationImageRepository = mock(AccommodationImageRepository.class);
-	private final RoomPriceRepository roomPriceRepository = mock(RoomPriceRepository.class);
+	// @Mock: 가짜 Repository를 만듭니다.
+	@Mock private CategoryRepository categoryRepository;
+	@Mock private RegionRepository regionRepository;
+	@Mock private AccommodationRepository accommodationRepository;
+	@Mock private AccommodationImageRepository accommodationImageRepository;
+	@Mock private RoomPriceRepository roomPriceRepository;
 
-	private AccommodationQueryService service;
+	// @InjectMocks: 서비스 생성자에 위의 가짜 Repository를 타입에 맞춰 넣어 줍니다.
+	// 서비스에 새 Repository가 추가돼도(예: 객실·환불 정책) 테스트 코드를 고치지 않아도 컴파일됩니다.
+	// (이 테스트에서 쓰지 않는 새 Repository 자리에는 null이 들어갑니다)
+	@InjectMocks private AccommodationQueryService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new AccommodationQueryService(categoryRepository, regionRepository, accommodationRepository,
-				accommodationImageRepository, roomPriceRepository);
+		MockitoAnnotations.openMocks(this);
 		// 검색 결과는 기본으로 "빈 페이지"를 돌려주게 해 둡니다. 필요한 테스트에서만 바꿉니다.
 		when(accommodationRepository.search(any(), any(), any(), any(), any(), anyBoolean(), any(), any(),
 				anyLong(), any())).thenAnswer(invocation -> new PageImpl<Accommodation>(List.of(),
