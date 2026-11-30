@@ -18,7 +18,7 @@ import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.AmenityRepository;
 import com.preen.preen_backend.accommodation.repository.CategoryRepository;
 import com.preen.preen_backend.accommodation.repository.RegionRepository;
-
+import com.preen.preen_backend.accommodation.dto.RefundPolicyResponse;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -35,6 +35,7 @@ public class AccommodationDetailQueryService {
 	private final RegionRepository regionRepository;
 	private final AccommodationImageRepository accommodationImageRepository;
 	private final AmenityRepository amenityRepository;
+	private final AccommodationQueryService accommodationQueryService;
 
 	/** 공개(LISTED) 숙소만 보여 줍니다. 없거나 숨김이면 404입니다. */
 	public AccommodationDetailResponse getDetail(Long id) {
@@ -66,6 +67,10 @@ public class AccommodationDetailQueryService {
 				accommodation.getCategoryId(),
 				categoryName,
 				imageUrls,
-				amenities);
+				amenities,
+				accommodation.getCheckInTime(),
+				accommodation.getCheckOutTime(),
+				accommodationQueryService.getActiveRefundPolicy(id).orElse(null)
+				);
 	}
 }
