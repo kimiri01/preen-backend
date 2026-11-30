@@ -5,16 +5,16 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.IntStream;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.preen.preen_backend.accommodation.domain.Accommodation;
 import com.preen.preen_backend.accommodation.domain.AccommodationAmenity;
 import com.preen.preen_backend.accommodation.domain.AccommodationImage;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationCreateRequest;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationCreateResponse;
+import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
+import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.repository.AccommodationAmenityRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
@@ -51,23 +51,22 @@ public class HostAccommodationCommandService {
 	@Transactional
 	public HostAccommodationCreateResponse create(Long hostUserId, HostAccommodationCreateRequest request) {
 		if (hostAccountRepository.countActiveHost(hostUserId) == 0) {
-			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "접근 권한이 없습니다.");
+			throw new BusinessException(AccommodationErrorCode.HOST_ONLY);
 		}
 		Long hostBusinessId = hostAccountRepository.findApprovedHostBusinessId(hostUserId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
-						"승인된 사업자 정보가 없습니다. 사업자 등록 승인 후 숙소를 등록할 수 있습니다."));
+				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.HOST_BUSINESS_NOT_APPROVED));
 
 		if (!regionRepository.existsById(request.regionId())) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "존재하지 않는 지역입니다.");
+			throw new BusinessException(AccommodationErrorCode.REGION_NOT_FOUND);
 		}
 		if (!categoryRepository.existsById(request.categoryId())) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "존재하지 않는 카테고리입니다.");
+			throw new BusinessException(AccommodationErrorCode.CATEGORY_NOT_FOUND);
 		}
 		List<Long> amenityIds = request.amenityIds() == null
 				? List.of()
 				: request.amenityIds().stream().distinct().toList();
 		if (!amenityIds.isEmpty() && amenityRepository.findAllById(amenityIds).size() != amenityIds.size()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "존재하지 않는 편의시설이 포함되어 있습니다.");
+			throw new BusinessException(AccommodationErrorCode.AMENITY_NOT_FOUND);
 		}
 
 		Accommodation accommodation = accommodationRepository.save(Accommodation.create(
