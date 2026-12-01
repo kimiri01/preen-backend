@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -21,6 +22,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -41,9 +44,11 @@ import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
 import com.preen.preen_backend.accommodation.domain.AccommodationCategory;
 import com.preen.preen_backend.accommodation.domain.AccommodationImage;
 import com.preen.preen_backend.accommodation.domain.Region;
+import com.preen.preen_backend.accommodation.domain.Room;
 import com.preen.preen_backend.accommodation.dto.AccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.CategoryResponse;
 import com.preen.preen_backend.accommodation.dto.RegionResponse;
+import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
@@ -51,6 +56,7 @@ import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.CategoryRepository;
 import com.preen.preen_backend.accommodation.repository.RegionRepository;
 import com.preen.preen_backend.accommodation.repository.RoomPriceRepository;
+import com.preen.preen_backend.accommodation.repository.RoomRepository;
 import com.preen.preen_backend.common.response.PageResponse;
 
 /**
@@ -65,6 +71,7 @@ class AccommodationQueryServiceTest {
 	@Mock private AccommodationRepository accommodationRepository;
 	@Mock private AccommodationImageRepository accommodationImageRepository;
 	@Mock private RoomPriceRepository roomPriceRepository;
+	@Mock private RoomRepository roomRepository;
 
 	// @InjectMocks: 서비스 생성자에 위의 가짜 Repository를 타입에 맞춰 넣어 줍니다.
 	// 서비스에 새 Repository가 추가돼도(예: 객실·환불 정책) 테스트 코드를 고치지 않아도 컴파일됩니다.
@@ -257,6 +264,65 @@ class AccommodationQueryServiceTest {
 		assertFalse(result.hasNext());
 	}
 
+	// ===== 다른 feature용: 예약 목록에서 여러 객실을 한 번에 조회 =====
+
+	@Test
+	@DisplayName("여러 객실 정보를 객실·숙소 한 번씩만 조회해서 객실 ID별로 돌려준다")
+	void getRoomInfosLoadsRoomsAndAccommodationsOnce() {
+		// given: 같은 숙소(10번)의 객실 2개
+		when(roomRepository.findAllById(List.of(1L, 2L)))
+				.thenReturn(List.of(room(1L, 10L, "오션뷰"), room(2L, 10L, "가든")));
+		when(accommodationRepository.findAllById(List.of(10L)))
+				.thenReturn(List.of(accommodation(10L, 1L, 1L, "제주 스테이")));
+
+		// when
+		Map<Long, RoomInfo> result = service.getRoomInfos(List.of(1L, 2L));
+
+		// then: 객실 ID로 찾을 수 있고, 숙소 이름도 함께 담긴다
+		assertEquals(Set.of(1L, 2L), result.keySet());
+		assertEquals("오션뷰", result.get(1L).roomName());
+		assertEquals("가든", result.get(2L).roomName());
+		assertEquals(10L, result.get(2L).accommodationId());
+		assertEquals("제주 스테이", result.get(2L).accommodationName());
+		// 같은 숙소는 한 번만 조회한다 (예약마다 조회하던 N+1 방지)
+		verify(roomRepository, times(1)).findAllById(any());
+		verify(accommodationRepository, times(1)).findAllById(List.of(10L));
+	}
+
+	@Test
+	@DisplayName("객실이나 숙소가 DB에 없으면 결과에서 빠지고, 빈 목록이면 DB를 조회하지 않는다")
+	void getRoomInfosSkipsMissingRoomsAndEmptyInput() {
+		// given: 3번 객실은 없고, 2번 객실의 숙소(99번)도 없다
+		when(roomRepository.findAllById(List.of(1L, 2L, 3L)))
+				.thenReturn(List.of(room(1L, 10L, "오션뷰"), room(2L, 99L, "숙소 없는 객실")));
+		when(accommodationRepository.findAllById(List.of(10L, 99L)))
+				.thenReturn(List.of(accommodation(10L, 1L, 1L, "제주 스테이")));
+
+		// when & then: 객실·숙소가 모두 있는 1번만 남는다
+		assertEquals(Set.of(1L), service.getRoomInfos(List.of(1L, 2L, 3L)).keySet());
+
+		// 빈 목록이면 바로 빈 결과 (위에서 한 번 부른 것 외에 추가 조회 없음)
+		assertTrue(service.getRoomInfos(List.of()).isEmpty());
+		verify(roomRepository, times(1)).findAllById(any());
+	}
+
+	@Test
+	@DisplayName("숙소별 대표 사진은 정렬 순서 첫 번째만 남기고, 사진이 없는 숙소는 결과에 없다")
+	void getMainImageUrlsKeepsFirstImagePerAccommodation() {
+		// given: 10번 숙소는 사진 2장(정렬순), 11번 숙소는 사진 없음
+		when(accommodationImageRepository.findAllByAccommodationIdInOrderBySortOrderAsc(List.of(10L, 11L)))
+				.thenReturn(List.of(
+						AccommodationImage.of(10L, "stay-main.jpg", 0),
+						AccommodationImage.of(10L, "stay-pool.jpg", 1)));
+
+		// when & then
+		assertEquals(Map.of(10L, "stay-main.jpg"), service.getMainImageUrls(List.of(10L, 11L)));
+
+		// 빈 목록이면 DB를 조회하지 않는다
+		assertTrue(service.getMainImageUrls(List.of()).isEmpty());
+		verify(accommodationImageRepository, times(1)).findAllByAccommodationIdInOrderBySortOrderAsc(any());
+	}
+
 	// ===== 테스트 도우미 =====
 
 	/** 잘못된 조건이면 해당 오류 코드(400)가 나고, DB 검색은 하지 않는지 확인합니다. */
@@ -294,6 +360,12 @@ class AccommodationQueryServiceTest {
 		ReflectionTestUtils.setField(accommodation, "id", id);
 		accommodation.changeListingStatus(ListingStatus.LISTED);
 		return accommodation;
+	}
+
+	private static Room room(Long id, Long accommodationId, String name) {
+		Room room = Room.create(accommodationId, name, 2, 4, new BigDecimal("20000"), new BigDecimal("120000"));
+		ReflectionTestUtils.setField(room, "id", id);
+		return room;
 	}
 
 	private static AccommodationCategory category(Long id, String code, String name) {
