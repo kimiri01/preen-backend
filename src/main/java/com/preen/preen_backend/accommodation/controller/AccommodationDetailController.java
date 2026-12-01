@@ -2,7 +2,6 @@ package com.preen.preen_backend.accommodation.controller;
 
 import com.preen.preen_backend.accommodation.dto.RoomAvailabilityDtos;
 import com.preen.preen_backend.accommodation.service.RoomAvailabilityQueryService;
-import com.preen.preen_backend.inventory.dto.InventoryDtos;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
