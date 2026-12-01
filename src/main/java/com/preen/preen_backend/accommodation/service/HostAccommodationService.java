@@ -80,6 +80,40 @@ public class HostAccommodationService {
         return queryService.toHostDetail(accommodation, false);
     }
 
+    //----------숙소 상태 관련 메서드
+
+    /** 검수 요청 (DRAFT·REJECTED → PENDING). 판매 중 객실과 환불정책이 있어야 한다. */
+    public ListingStatusResponse requestReview(Long userId, Long accommodationId) {
+        Accommodation accommodation = loadOwnedForUpdate(accommodationId, userId);
+        assertReadyToList(accommodationId);
+        accommodation.requestReview();
+        return ListingStatusResponse.of(accommodation);
+    }
+
+    /** 숨김 (LISTED → HIDDEN) */
+    public ListingStatusResponse hide(Long userId, Long accommodationId) {
+        Accommodation accommodation = loadOwnedForUpdate(accommodationId, userId);
+        accommodation.hide();
+        return ListingStatusResponse.of(accommodation);
+    }
+
+    /** 다시 공개 (HIDDEN → LISTED). 숨긴 동안 객실을 다 판매 중지했을 수 있어 다시 확인한다. */
+    public ListingStatusResponse show(Long userId, Long accommodationId) {
+        Accommodation accommodation = loadOwnedForUpdate(accommodationId, userId);
+        assertReadyToList(accommodationId);
+        accommodation.show();
+        return ListingStatusResponse.of(accommodation);
+    }
+
+    /** 공개 조건: 판매 중(ACTIVE) 객실 1개 이상 + 활성 환불정책 */
+    private void assertReadyToList(Long accommodationId) {
+        boolean hasActiveRoom = roomRepository.existsByAccommodationIdAndStatus(accommodationId, Room.RoomStatus.ACTIVE);
+        boolean hasPolicy = refundPolicyRepository
+                .findFirstByAccommodationIdAndActiveTrueOrderByIdDesc(accommodationId).isPresent();
+        if (!hasActiveRoom || !hasPolicy) {
+            throw new BusinessException(AccommodationErrorCode.NOT_READY_TO_LIST);
+        }
+    }
 
     // ---------- 조회 ----------
 

@@ -42,3 +42,6 @@ out/
 application-local.yml
 !.env.example
 .DS_Store
+
+### IntelliJ HTTP Client: 계정 정보 ###
+httpTest

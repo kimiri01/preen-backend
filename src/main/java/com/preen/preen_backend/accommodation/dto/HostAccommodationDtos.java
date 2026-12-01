@@ -92,7 +92,6 @@ public final class HostAccommodationDtos {
     ) {
     }
 
-
     /**
      * 호스트의 내 숙소 목록 한 줄. 공개 상태와 관계없이 모두 나온다.
      *
@@ -140,5 +139,15 @@ public final class HostAccommodationDtos {
             RefundDtos.RefundPolicyResponse refundPolicy
     ) {
     }
+
+
+    /**상태 변경 결과*/
+    public record ListingStatusResponse(Long accommodationId,
+                                        Accommodation.ListingStatus listingStatus){
+        public static ListingStatusResponse of(Accommodation a){
+            return new ListingStatusResponse(a.getId(), a.getListingStatus());
+        }
+    }
+
 
 }

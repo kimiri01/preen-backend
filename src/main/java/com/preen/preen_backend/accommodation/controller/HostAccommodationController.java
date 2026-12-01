@@ -84,6 +84,25 @@ public class HostAccommodationController {
         return ApiResponse.ok(hostAccommodationService.putRefundPolicy(authUser.userId(), id, request));
     }
 
+    @PostMapping("/{id}/review-request")
+    public ApiResponse<ListingStatusResponse> requestReview(@AuthenticationPrincipal AuthenticatedUser authUser,
+                                                            @PathVariable Long id) {
+        return ApiResponse.ok(hostAccommodationService.requestReview(authUser.userId(), id));
+    }
+
+    /** 숨김 (LISTED → HIDDEN) */
+    @PostMapping("/{id}/hide")
+    public ApiResponse<ListingStatusResponse> hide(@AuthenticationPrincipal AuthenticatedUser authUser,
+                                                   @PathVariable Long id) {
+        return ApiResponse.ok(hostAccommodationService.hide(authUser.userId(), id));
+    }
+
+    /** 다시 공개 (HIDDEN → LISTED) */
+    @PostMapping("/{id}/show")
+    public ApiResponse<ListingStatusResponse> show(@AuthenticationPrincipal AuthenticatedUser authUser,
+                                                   @PathVariable Long id) {
+        return ApiResponse.ok(hostAccommodationService.show(authUser.userId(), id));
+    }
 
 
 }
