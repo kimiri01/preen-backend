@@ -22,7 +22,6 @@ public enum AccommodationErrorCode implements ErrorCode {
     DUPLICATE_REFUND_RULE(HttpStatus.BAD_REQUEST, "같은 일수의 환불 규칙이 중복되었습니다."),
     CATEGORY_NOT_FOUND(HttpStatus.BAD_REQUEST, "존재하지 않는 카테고리입니다."),
     LAST_ACTIVE_ROOM(HttpStatus.CONFLICT, "공개 중인 숙소의 마지막 판매 객실은 중지할 수 없습니다. 숙소를 먼저 숨겨 주세요."),
-    LAST_ACTIVE_ROOM(HttpStatus.CONFLICT, "공개 중인 숙소의 마지막 판매 객실은 중지할 수 없습니다. 숙소를 먼저 숨겨 주세요."),
     // 숙소 검색 조건 오류 (화면에 서버 문구가 그대로 보입니다)
     SEARCH_KEYWORD_TOO_LONG(HttpStatus.BAD_REQUEST, "검색어는 100자 이하여야 합니다."),
     INVALID_GUEST_COUNT(HttpStatus.BAD_REQUEST, "인원은 1명 이상이어야 합니다."),

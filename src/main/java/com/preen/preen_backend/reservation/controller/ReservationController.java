@@ -39,10 +39,8 @@ public class ReservationController {
     }
 
 
-    @GetMapping("/api/reservations/{id}")
-    public ApiResponse<ReservationResponse> getDetail(@AuthenticationPrincipal AuthenticatedUser authUser,
-                                                      @PathVariable Long id) {
-        return ApiResponse.ok(reservationService.getDetail(authUser.userId(), id));
+
+
     @GetMapping("/api/reservations/{reservationNo}")
     public ApiResponse<ReservationResponse> getDetail(@AuthenticationPrincipal AuthenticatedUser  authUser,
                                                       @PathVariable String reservationNo) {
@@ -64,7 +62,7 @@ public class ReservationController {
 
     /** 호스트 본인 숙소의 예약 상세. HOST 전용. */
     @GetMapping("/api/host/reservations/{reservationNo}")
-    public ApiResponse<HostReservationDetail> getDetailForHost(@CurrentUser AuthUser authUser,
+    public ApiResponse<HostReservationDetail> getDetailForHost(@AuthenticationPrincipal AuthenticatedUser authUser,
                                           @PathVariable String reservationNo){
         return ApiResponse.ok(reservationService.getDetailForHost(authUser.userId(),reservationNo));
     }

@@ -1,6 +1,6 @@
 package com.preen.preen_backend.common.exception;
 
-import com.preen.preen_backend.common.TempErrorCode;
+
 import com.preen.preen_backend.common.response.FieldErrorResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -47,7 +47,7 @@ public class GlobalExceptionHandler {
                 : errors.get(0).message();
 
         return ResponseEntity.badRequest()
-                .body(ApiResponse.failure(CommonErrorCode.INVALID_INPUT.name(), message, errors));
+                .body(ApiResponse.failure(CommonErrorCode.INVALID_INPUT, message, errors));
     }
 
 
