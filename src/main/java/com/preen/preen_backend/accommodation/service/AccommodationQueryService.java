@@ -2,7 +2,9 @@ package com.preen.preen_backend.accommodation.service;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -29,6 +31,8 @@ import com.preen.preen_backend.accommodation.domain.Region;
 import com.preen.preen_backend.accommodation.dto.AccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.CategoryResponse;
 import com.preen.preen_backend.accommodation.dto.RegionResponse;
+import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
+import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.CategoryRepository;
@@ -63,6 +67,7 @@ public class AccommodationQueryService {
 	private final RefundPolicyRuleRepository refundPolicyRuleRepository;
 	private final RoomPriceRepository roomPriceRepository;
 	private final HostService hostService;
+	private final HostAccountRepository hostAccountRepository;
 
 	public List<CategoryResponse> getCategories() {
 		return categoryRepository.findAllByOrderBySortOrderAsc().stream()
@@ -85,11 +90,10 @@ public class AccommodationQueryService {
 	public PageResponse<AccommodationSummaryResponse> getAccommodations(String keyword, Long categoryId,
 																		Long regionId, Integer guestCount, LocalDate checkIn, LocalDate checkOut, int page, int size) {
 		if (keyword != null && keyword.length() > MAX_KEYWORD_LENGTH) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-					"검색어는 " + MAX_KEYWORD_LENGTH + "자 이하여야 합니다.");
+			throw new BusinessException(AccommodationErrorCode.SEARCH_KEYWORD_TOO_LONG);
 		}
 		if (guestCount != null && guestCount < 1) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "인원은 1명 이상이어야 합니다.");
+			throw new BusinessException(AccommodationErrorCode.INVALID_GUEST_COUNT);
 		}
 		// 잘못된 값이 와도 에러 대신 허용 범위로 보정합니다. (page 0 이상, size 1~50)
 		int safePage = Math.max(page, 0);
@@ -100,10 +104,10 @@ public class AccommodationQueryService {
 		boolean dateFilter = checkIn != null || checkOut != null;
 		if (dateFilter) {
 			if (checkIn == null || checkOut == null) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "checkIn과 checkOut은 함께 보내야 합니다.");
+				throw new BusinessException(AccommodationErrorCode.INCOMPLETE_DATE_RANGE);
 			}
 			if (!checkOut.isAfter(checkIn)) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "checkOut은 checkIn보다 뒤여야 합니다.");
+				throw new BusinessException(AccommodationErrorCode.INVALID_DATE_RANGE);
 			}
 		}
 		long nights = dateFilter ? ChronoUnit.DAYS.between(checkIn, checkOut) : 0;
@@ -164,7 +168,7 @@ public class AccommodationQueryService {
 				a.getCategoryId(),
 				categoryNames.get(a.getCategoryId()),
 				thumbnails.get(a.getId()),
-				minPrices.get(a.getId())); // 판매 중인 객실이 없으면 null
+				minPrices.get(a.getId()));
 		return accommodations.stream().map(mapper).toList();
 	}
 
@@ -267,14 +271,19 @@ public class AccommodationQueryService {
 
 	public RoomInfo getRoomInfo(Long roomId) {
 		Room room = roomRepository.findById(roomId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "객실을 찾을 수 없습니다."));
+				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.ROOM_NOT_FOUND));
 
 		Accommodation accommodation = accommodationRepository.findById(room.getAccommodationId())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "숙소를 찾을 수 없습니다."));
+				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND));
 
 		return toRoomInfo(room, accommodation);
 	}
 
+
+	/** 이 회원이 숙소 주인(숙소 사업자의 호스트)인지 */
+	public boolean isOwnedBy(Long accommodationId, Long userId) {
+		return hostAccountRepository.countOwnedBy(accommodationId, userId) > 0;
+	}
 
 	private RoomInfo toRoomInfo(Room room, Accommodation accommodation) {
 		return new RoomInfo(room.getId(), accommodation.getId(), accommodation.getName(), room.getName(),

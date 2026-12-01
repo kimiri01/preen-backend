@@ -1,10 +1,13 @@
 package com.preen.preen_backend.reservation.controller;
 
-import com.preen.preen_backend.common.auth.temporary.AuthUser;
-import com.preen.preen_backend.common.auth.temporary.CurrentUser;
+
 import com.preen.preen_backend.common.response.ApiResponse;
 import com.preen.preen_backend.common.response.PageResponse;
+import com.preen.preen_backend.common.security.AuthenticatedUser;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.*;
+import com.preen.preen_backend.reservation.domain.Reservation.Status;
+import com.preen.preen_backend.reservation.dto.ReservationDtos.CreateRequest;
+import com.preen.preen_backend.reservation.dto.ReservationDtos.ReservationResponse;
 import com.preen.preen_backend.reservation.service.ReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -22,21 +25,26 @@ public class ReservationController {
      * 예약 생성 (PENDING + 재고 선점). 응답의 holdExpiresAt까지 결제해야 한다.
      */
     @PostMapping("/api/reservations")
-    public ApiResponse<ReservationResponse> create(@CurrentUser AuthUser authUser,
+    public ApiResponse<ReservationResponse> create(@AuthenticationPrincipal AuthenticatedUser authUser,
                                                    @Valid @RequestBody CreateRequest request) {
         return ApiResponse.ok(reservationService.create(authUser.userId(), request));
     }
 
     @GetMapping("/api/reservations/me")
-    public ApiResponse<PageResponse<ReservationResponse>> getMine(@CurrentUser AuthUser authUser,
+    public ApiResponse<PageResponse<ReservationResponse>> getMine(@AuthenticationPrincipal AuthenticatedUser authUser,
+                                                                  @RequestParam(required = false) Status status,
                                                                   @RequestParam(defaultValue = "0") int page,
                                                                   @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(reservationService.getMine(authUser.userId(), page, size));
+        return ApiResponse.ok(reservationService.getMine(authUser.userId(), status, page, size));
     }
 
 
+    @GetMapping("/api/reservations/{id}")
+    public ApiResponse<ReservationResponse> getDetail(@AuthenticationPrincipal AuthenticatedUser authUser,
+                                                      @PathVariable Long id) {
+        return ApiResponse.ok(reservationService.getDetail(authUser.userId(), id));
     @GetMapping("/api/reservations/{reservationNo}")
-    public ApiResponse<ReservationResponse> getDetail(@CurrentUser AuthUser authUser,
+    public ApiResponse<ReservationResponse> getDetail(@AuthenticationPrincipal AuthenticatedUser  authUser,
                                                       @PathVariable String reservationNo) {
         return ApiResponse.ok(reservationService.getDetail(authUser.userId(), reservationNo));
     }
@@ -46,7 +54,7 @@ public class ReservationController {
     @GetMapping("/api/host/reservations")
     //@ModelAttribute를 쓰면 쿼리 파라미터 이름이 record 필드 이름과 같을 때 자동으로 채워집니다.
 
-    public ApiResponse<PageResponse<HostReservationSummary>> getForHost(@CurrentUser AuthUser authUser,
+    public ApiResponse<PageResponse<HostReservationSummary>> getForHost(@AuthenticationPrincipal AuthenticatedUser  authUser,
                                                                      @ModelAttribute HostReservationSearch search,
                                                                      @RequestParam(defaultValue = "0") int page,
                                                                      @RequestParam(defaultValue = "20") int size) {

@@ -6,6 +6,10 @@ import com.preen.preen_backend.accommodation.dto.RefundDtos.*;
 import com.preen.preen_backend.accommodation.service.HostAccommodationService;
 import com.preen.preen_backend.common.auth.temporary.AuthUser;
 import com.preen.preen_backend.common.auth.temporary.CurrentUser;
+import com.preen.preen_backend.accommodation.dto.HostAccommodationCreateRequest;
+import com.preen.preen_backend.accommodation.dto.HostAccommodationCreateResponse;
+import com.preen.preen_backend.accommodation.security.HostUserResolver;
+import com.preen.preen_backend.accommodation.service.HostAccommodationCommandService;
 import com.preen.preen_backend.common.response.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +28,8 @@ public class HostAccommodationController {
 
     private final HostAccommodationService hostAccommodationService;
 
+	private final HostUserResolver hostUserResolver;
+	private final HostAccommodationCommandService hostAccommodationCommandService;
 
     @PostMapping
     public ApiResponse<HostAccommodationDetail> create(@CurrentUser AuthUser authUser,
@@ -81,4 +87,16 @@ public class HostAccommodationController {
 
 
 
+
+
+    //머지 이후 파일. 확인필요
+	/** POST /api/host/accommodations : 숙소 등록 (작성 중 DRAFT 상태로 생성) */
+	@PostMapping
+	@ResponseStatus(HttpStatus.CREATED)
+	public ApiResponse<HostAccommodationCreateResponse> create(
+			Authentication authentication,
+			@Valid @RequestBody HostAccommodationCreateRequest request) {
+		Long hostUserId = hostUserResolver.requireUserId(authentication);
+		return ApiResponse.ok(hostAccommodationCommandService.create(hostUserId, request));
+	}
 }

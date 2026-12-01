@@ -8,8 +8,10 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
-public interface AccommodationAmenityRepository extends JpaRepository<AccommodationAmenity, AccommodationAmenity.Key> {
 
+/** [kny] 숙소-편의시설 연결(accommodation_amenities) 저장소. 숙소 등록 시 편의시설을 연결합니다. */
+public interface AccommodationAmenityRepository
+		extends JpaRepository<AccommodationAmenity, AccommodationAmenity.Key> {
 
     @Query("select l from AccommodationAmenity l where l.id.accommodationId = :accommodationId")
     List<AccommodationAmenity> findByAccommodationId(@Param("accommodationId") Long accommodationId);

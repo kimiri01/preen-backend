@@ -16,7 +16,7 @@ import org.springframework.data.domain.Sort;
 import tools.jackson.core.JacksonException; // JsonProcessingException 대신 사용
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import com.preen.preen_backend.common.BaseException;
+import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
 import com.preen.preen_backend.reservation.domain.Reservation;
 import com.preen.preen_backend.reservation.domain.Reservation.Status;
@@ -25,6 +25,7 @@ import com.preen.preen_backend.reservation.repository.ReservationPriceItemReposi
 import com.preen.preen_backend.reservation.repository.ReservationRepository;
 import com.preen.preen_backend.reservation.repository.ReservationStatusHistoryRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +47,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
 
 
 
+    @Slf4j
     @Service
     @RequiredArgsConstructor
     public class ReservationService {
@@ -85,6 +87,9 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
                 throw new BusinessException(ReservationErrorCode.ADULT_ONLY);
             }
             RoomInfo room = accommodationQueryService.getRoomInfo(request.roomId());
+            if (accommodationQueryService.isOwnedBy(room.accommodationId(), userId)) {
+                throw new BusinessException(ReservationErrorCode.SELF_RESERVATION_NOT_ALLOWED);
+            }
             if (!room.sellable()) {
                 throw new BusinessException(ReservationErrorCode.ROOM_NOT_AVAILABLE);
             }
@@ -128,9 +133,13 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
 
         // ---------- 조회 ----------
 
+        /** status가 없으면 전체, 있으면 그 상태만 거른 뒤 페이지를 나눈다. */
         @Transactional(readOnly = true)
-        public PageResponse<ReservationResponse> getMine(Long userId, int page, int size) {
-            return toPage(reservationRepository.findByUserId(userId, pageable(page, size)));
+        public PageResponse<ReservationResponse> getMine(Long userId, Status status, int page, int size) {
+            PageRequest pageable = pageable(page, size);
+            return toPage(status == null
+                    ? reservationRepository.findByUserId(userId, pageable)
+                    : reservationRepository.findByUserIdAndStatus(userId, status, pageable));
         }
 
 
@@ -142,6 +151,9 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
                     .orElseThrow(() -> new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND));
             return toResponse(reservation);
         }
+
+
+
 
 
         //--------------------호스트--------------
@@ -193,7 +205,47 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             return PageResponse.of(reservations, r -> HostReservationSummary.of(r, rooms.get(r.getRoomId())));
         }
 
-        //--------------------내부-----------------
+
+
+
+        //--------------------만료
+
+        /**
+         * 결제 제한 시간(holdExpiresAt)이 지난 PENDING 예약을 취소하고 선점한 재고를 해제한다.
+         * 예약마다 별도 트랜잭션으로 처리해, 한 건이 실패해도 나머지는 계속 처리한다.
+         *
+         * @return 만료 처리한 예약 수
+         */
+        public int expireOverdue() {
+            LocalDateTime now = LocalDateTime.now();
+            int expired = 0;
+            for (Long id : reservationRepository.findIdsByStatusAndHoldExpired(Status.PENDING, now)) {
+                try {
+                    if (Boolean.TRUE.equals(transactionTemplate.execute(tx -> expire(id, now)))) {
+                        expired++;
+                    }
+                } catch (RuntimeException e) {
+                    log.error("예약 만료 처리 실패 reservationId={}", id, e);
+                }
+            }
+            return expired;
+        }
+
+        /** 행을 잠근 뒤 다시 확인한다. 그 사이 결제·취소로 상태가 바뀌었으면 건드리지 않는다. */
+        private boolean expire(Long reservationId, LocalDateTime now) {
+            Reservation reservation = reservationRepository.findByIdForUpdate(reservationId).orElse(null);
+            if (reservation == null || !reservation.isStatus(Status.PENDING)
+                    || reservation.getHoldExpiresAt().isAfter(now)) {
+                return false;
+            }
+            reservation.cancel(now);
+            inventoryService.release(reservationId);
+            recordHistory(reservationId, null, Status.PENDING, Status.CANCELLED, "결제 시간 만료", now);
+            return true;
+        }
+
+        //--------------------내부
+
 
 
         private void recordHistory(Long reservationId, Long changedBy, Status previous, Status next, String reason,
