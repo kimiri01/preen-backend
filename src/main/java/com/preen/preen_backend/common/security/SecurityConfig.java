@@ -72,6 +72,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, publicGetPaths).permitAll()
                         .requestMatchers(HttpMethod.POST, publicPostPaths).permitAll()
+                        // 호스트 전용 API: JWT의 role이 HOST인 회원만 허용
+                        .requestMatchers("/api/host/**").hasRole("HOST")
                         .anyRequest().authenticated())
                 .exceptionHandling(config -> config
                         .authenticationEntryPoint((request, response, exception) ->

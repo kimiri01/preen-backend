@@ -1,14 +1,16 @@
 package com.preen.preen_backend.host.service;
 
 
-import com.preen.preen_backend.common.BaseException;
+
+import com.preen.preen_backend.auth.service.UserRoleService;
 import com.preen.preen_backend.common.exception.BusinessException;
+import com.preen.preen_backend.common.security.AccessTokenIssuer;
+import com.preen.preen_backend.common.security.UserRole;
 import com.preen.preen_backend.host.domain.BusinessRegistrationNo;
 import com.preen.preen_backend.host.domain.HostBusiness;
-import com.preen.preen_backend.host.dto.HostDtos;
+import org.springframework.transaction.annotation.Transactional;
 import com.preen.preen_backend.host.exception.HostErrorCode;
 import com.preen.preen_backend.host.repository.HostBusinessRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -21,7 +23,8 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class HostService {
     private final HostBusinessRepository businessRepository;
-
+    private final UserRoleService userRoleService;
+    private final AccessTokenIssuer accessTokenIssuer;
 
     /**
      * 사업자 등록. 번호 형식 검증을 통과하면 바로 APPROVED로 저장하고 회원 역할을 HOST로 바꾼다.
@@ -29,7 +32,7 @@ public class HostService {
      *
      */
     @Transactional
-    public RegisterResponse register(Long userId, RegisterRequest request){
+    public RegisterResponse register(Long userId, String sessionId, RegisterRequest request){
         String registrationNo = BusinessRegistrationNo.nomalize(request.businessRegistrationNo())
                 .orElseThrow(()-> new BusinessException(HostErrorCode.INVALID_REGISTRATION_NO));
         if(businessRepository.existsByHostUserId(userId)){
@@ -46,14 +49,16 @@ public class HostService {
         }catch (DataIntegrityViolationException e){
             throw new BusinessException(HostErrorCode.DUPLICATE_REGISTRATION_NO);
         }
-        ///////////////////////////
-        //권한 변경 로직 필수. 일단은 게스트로 둔다.
-        String tempToken = "tempToken";
-        long tempTokenTTL = 100000L;
-        /////////////////////////////
+
+        // 기존 코드: tempToken / tempTokenTTL 부분 삭제하고 아래로 교체
+        UserRole role = userRoleService.promoteToHost(userId);
+        String accessToken = accessTokenIssuer.issue(userId, role, sessionId);
 
         return new RegisterResponse(
-                BusinessResponse.from(business), tempToken, tempTokenTTL);
+                BusinessResponse.from(business),
+                accessToken,
+                AccessTokenIssuer.TOKEN_LIFETIME.toSeconds());
+
     }
 
 
