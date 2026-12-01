@@ -148,9 +148,50 @@ public class HostAccommodationService {
      * 환불정책 설정. 기존 정책은 고치지 않고 비활성으로 돌린 뒤 새 버전을 만든다.
      * 기존 예약이 과거 버전을 참조하기 때문이다.
      */
-//    public RefundPolicyResponse putRefundPolicy(Long userId, Long accommodationId, RefundPolicyRequest request){
-//
-//    }
+    public RefundPolicyResponse putRefundPolicy(Long userId, Long accommodationId, RefundPolicyRequest request) {
+        // 1) 본인 숙소인지 확인 + 숙소 행 잠금 (동시에 두 번 저장해서 활성 정책이 2개 생기는 것 방지)
+        loadOwnedForUpdate(accommodationId, userId);
+
+        // 2) 같은 일수 규칙 중복 검사
+        List<RefundRule> rules = request.rules();
+        long distinctDays = rules.stream().map(RefundRule::daysBefore).distinct().count();
+        if (distinctDays != rules.size()) {
+            throw new BusinessException(AccommodationErrorCode.DUPLICATE_REFUND_RULE);
+        }
+
+        // 3) 기존 활성 정책 비활성화 (삭제 X)
+        refundPolicyRepository.findByAccommodationIdAndActiveTrue(accommodationId)
+                .forEach(RefundPolicy::deactivate);
+
+        // 4) 새 버전 저장: v1, v2, v3 ...
+        String version = "v" + (refundPolicyRepository.countByAccommodationId(accommodationId) + 1);
+        RefundPolicy policy = refundPolicyRepository.save(
+                RefundPolicy.createActive(accommodationId, version, normalizeText(request.policyText())));
+
+        // 5) 규칙 저장 (일수 많은 순)
+        List<RefundRule> sorted = rules.stream()
+                .sorted(Comparator.comparing(RefundRule::daysBefore).reversed())
+                .toList();
+        refundPolicyRuleRepository.saveAll(sorted.stream()
+                .map(r -> RefundPolicyRule.of(policy.getId(), r.daysBefore(), r.refundRate()))
+                .toList());
+
+        return new RefundPolicyResponse(policy.getId(), policy.getVersion(), policy.getPolicyText(), sorted);
+    }
+
+    // 공백만 있는 안내문은 null로 저장
+    private static String normalizeText(String text) {
+        return (text == null || text.isBlank()) ? null : text.strip();
+    }
+
+
+
+
+
+
+
+
+
 
     // ---------- 내부 ----------
 

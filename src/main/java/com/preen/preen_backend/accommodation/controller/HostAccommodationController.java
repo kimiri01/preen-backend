@@ -77,6 +77,13 @@ public class HostAccommodationController {
     }
 
 
+    @PutMapping("/{id}/refund-policy")
+    public ApiResponse<RefundPolicyResponse> putRefundPolicy(@AuthenticationPrincipal AuthenticatedUser authUser,
+                                                             @PathVariable Long id,
+                                                             @Valid @RequestBody RefundPolicyRequest request) {
+        return ApiResponse.ok(hostAccommodationService.putRefundPolicy(authUser.userId(), id, request));
+    }
+
 
 
 }
