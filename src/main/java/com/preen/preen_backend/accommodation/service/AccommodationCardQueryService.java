@@ -69,4 +69,24 @@ public class AccommodationCardQueryService {
 		return accommodationQueryService.toSummaries(ordered);
 	}
 
+	/** [kny] ids 순서 그대로 공개 숙소 카드 목록을 반환합니다. 개수 제한이 없어서 찜 목록에 사용합니다. */
+	public List<AccommodationSummaryResponse> getListedSummariesInOrder(List<Long> ids) {
+		if (ids.isEmpty()) {
+			return List.of();
+		}
+		Map<Long, Accommodation> foundById = accommodationCardRepository
+				.findByIdInAndListingStatus(ids, ListingStatus.LISTED).stream()
+				.collect(Collectors.toMap(Accommodation::getId, Function.identity()));
+		List<Accommodation> ordered = ids.stream()
+				.map(foundById::get)
+				.filter(Objects::nonNull)
+				.toList();
+		return accommodationQueryService.toSummaries(ordered);
+	}
+
+	/** [kny] 공개 중(LISTED)인 숙소인지 확인합니다. 회원별 최근 본 숙소 기록 전에 사용합니다. */
+	public boolean isListed(Long id) {
+		return !accommodationCardRepository.findByIdInAndListingStatus(List.of(id), ListingStatus.LISTED).isEmpty();
+	}
+
 }
