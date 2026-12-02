@@ -47,6 +47,32 @@ public class ReservationDtos {
 
 
     /**
+     * 내 예약 목록의 한 줄. 상세(ReservationResponse)에서 요금 항목·환불정책·환불 내역·전화번호를 뺐다.
+     *
+     * @param accommodationImageUrl 숙소 대표 사진 (sort_order 첫 번째). 없으면 null
+     * @param holdExpiresAt         PENDING 상태에서 결제를 마쳐야 하는 시각 (만료 표시용)
+     */
+    public record ReservationSummaryResponse(
+            Long id,
+            String reservationNo,
+            Long accommodationId,
+            String accommodationName,
+            String accommodationImageUrl,
+            Long roomId,
+            String roomName,
+            LocalDate checkIn,
+            LocalDate checkOut,
+            int guestCount,
+            String guestName,
+            BigDecimal totalPrice,
+            String status,
+            LocalDateTime holdExpiresAt
+
+    ){}
+
+
+
+    /**
      * @param holdExpiresAt PENDING 상태에서 결제를 마쳐야 하는 시각
      * @param approvedAt   결제 승인 시각. 승인 기록이 없거나 상세 조회가 아니면 null.
      * @param refundPolicy  예약 시점의 환불정책 스냅샷
