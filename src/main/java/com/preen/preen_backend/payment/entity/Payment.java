@@ -51,6 +51,16 @@ public class Payment extends BaseCreatedEntity {
     @Column(name = "paid_at")
     private LocalDateTime paidAt;
 
+    // 결과가 불확실한 승인 시도는 같은 결제 키로만 다시 확인합니다.
+    public void rememberApprovalAttempt(String paymentKey) {
+        this.paymentKey = paymentKey;
+    }
+
+    // 토스 조회에서 해당 결제가 종료된 것으로 확인된 경우에만 호출합니다.
+    public void markFailed() {
+        this.status = Status.FAILED;
+    }
+
     public void markPaid(String paymentKey, LocalDateTime paidAt) {
         this.paymentKey = paymentKey;
         this.paidAt = paidAt;

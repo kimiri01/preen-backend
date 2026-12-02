@@ -14,7 +14,6 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestClientResponseException;
 
 @Component
 @EnableConfigurationProperties(TossPaymentProperties.class)
@@ -33,12 +32,7 @@ public class TossPaymentClient {
     }
 
     public Approval confirm(ConfirmRequest request) {
-        String secretKey = properties.secretKey();
-        // 현재 연동 검증에는 주문서형 테스트 키를 사용한다.
-        if (secretKey == null || !secretKey.startsWith("test_gsk") || secretKey.length() <= 8) {
-            throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_TEST_KEY_REQUIRED);
-        }
-
+        String secretKey = testSecretKey();
         Approval approval;
         try {
             approval = restClient.post()
@@ -49,19 +43,15 @@ public class TossPaymentClient {
                     .body(request)
                     .retrieve()
                     .body(Approval.class);
-        } catch (RestClientResponseException error) {
-            if (error.getStatusCode().is4xxClientError()) {
-                throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_REJECTED);
-            }
-            return lookupCompletedPayment(request, secretKey);
-        } catch (RestClientException error) {
-            return lookupCompletedPayment(request, secretKey);
+            return requireCompletedPayment(request, approval);
+        } catch (RestClientException | BusinessException error) {
+            return lookupCompletedPayment(request);
         }
-
-        return validateApproval(request, approval);
     }
 
-    private Approval lookupCompletedPayment(ConfirmRequest request, String secretKey) {
+    // 승인 응답이 불확실할 때 토스에 기존 거래의 상태를 조회합니다.
+    public Approval lookupCompletedPayment(ConfirmRequest request) {
+        String secretKey = testSecretKey();
         Approval approval;
         try {
             approval = restClient.get()
@@ -72,11 +62,28 @@ public class TossPaymentClient {
         } catch (RestClientException error) {
             throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE);
         }
-        Approval confirmed = validateApproval(request, approval);
-        if (!"DONE".equals(confirmed.status()) || confirmed.approvedAt() == null) {
+        return requireCompletedPayment(request, approval);
+    }
+
+    private String testSecretKey() {
+        String secretKey = properties.secretKey();
+        // 현재 연동 검증에는 주문서형 테스트 키를 사용한다.
+        if (secretKey == null || !secretKey.startsWith("test_gsk") || secretKey.length() <= 8) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_TEST_KEY_REQUIRED);
+        }
+
+        return secretKey;
+    }
+
+    private Approval requireCompletedPayment(ConfirmRequest request, Approval approval) {
+        Approval verified = validateApproval(request, approval);
+        if ("ABORTED".equals(verified.status()) || "EXPIRED".equals(verified.status())) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_REJECTED);
+        }
+        if (!"DONE".equals(verified.status()) || verified.approvedAt() == null) {
             throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE);
         }
-        return confirmed;
+        return verified;
     }
 
     private Approval validateApproval(ConfirmRequest request, Approval approval) {

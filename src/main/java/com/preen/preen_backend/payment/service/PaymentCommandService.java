@@ -44,13 +44,16 @@ public class PaymentCommandService {
         Payment payment = payments.findFirstByReservationIdAndStatusOrderByIdDesc(reservationId, Status.READY)
                 .orElseGet(() -> payments.save(Payment.prepareTossPayment(
                         reservationId, "preen-" + UUID.randomUUID(), amount)));
+        if (payment.getPaymentKey() != null) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE);
+        }
         if (payment.getAmount().compareTo(amount) != 0) {
             throw new BusinessException(PaymentErrorCode.PAYMENT_INVALID_AMOUNT);
         }
         return new PrepareResponse(payment.getOrderId(), payment.getAmount(), "PREEN 예약 " + reservation.reservationNo());
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ApprovalOutcomeException.class)
     public ConfirmResponse confirmPayment(long userId, ConfirmRequest request) {
         long reservationId = payments.findReservationIdByOrderId(request.orderId())
                 .orElseThrow(() -> new BusinessException(PaymentErrorCode.PAYMENT_ORDER_NOT_FOUND));
@@ -87,15 +90,41 @@ public class PaymentCommandService {
             throw new BusinessException(PaymentErrorCode.PAYMENT_HOLD_UNAVAILABLE);
         }
 
-        Approval approval = tossPaymentClient.confirm(request);
-        boolean approvalCompleted = "DONE".equals(approval.status()) && approval.approvedAt() != null;
-        if (!approvalCompleted) {
-            throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_NOT_DONE);
-        }
+        Approval approval = resolveApproval(payment, request);
         payment.markPaid(approval.paymentKey(),
                 approval.approvedAt().atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime());
         reservations.confirmReservation(reservationId, userId, inventoryIds);
         return confirmedResponse(payment);
+    }
+
+    private Approval resolveApproval(Payment payment, ConfirmRequest request) {
+        String attemptedKey = payment.getPaymentKey();
+        if (attemptedKey != null && !attemptedKey.equals(request.paymentKey())) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE);
+        }
+
+        try {
+            return attemptedKey == null
+                    ? tossPaymentClient.confirm(request)
+                    : tossPaymentClient.lookupCompletedPayment(request);
+        } catch (BusinessException error) {
+            if (error.getErrorCode() == PaymentErrorCode.PAYMENT_TOSS_REJECTED) {
+                payment.markFailed();
+                throw new ApprovalOutcomeException(PaymentErrorCode.PAYMENT_TOSS_REJECTED);
+            }
+            if (error.getErrorCode() == PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE) {
+                payment.rememberApprovalAttempt(request.paymentKey());
+                throw new ApprovalOutcomeException(PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE);
+            }
+            throw error;
+        }
+    }
+
+    // 토스 결과를 확인한 뒤 실패·보류 기록만 커밋합니다.
+    private static final class ApprovalOutcomeException extends BusinessException {
+        private ApprovalOutcomeException(PaymentErrorCode errorCode) {
+            super(errorCode);
+        }
     }
 
     private ConfirmResponse confirmedResponse(Payment payment) {
