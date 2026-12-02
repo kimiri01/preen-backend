@@ -2,6 +2,7 @@ package com.preen.preen_backend.inventory.service;
 
 
 import com.preen.preen_backend.common.exception.BusinessException;
+import com.preen.preen_backend.inventory.domain.RoomInventory;
 import com.preen.preen_backend.inventory.exception.InventoryErrorCode;
 import com.preen.preen_backend.inventory.repository.InventoryHoldRepository;
 import com.preen.preen_backend.inventory.repository.RoomInventoryRepository;
@@ -13,10 +14,16 @@ import com.preen.preen_backend.inventory.dto.InventoryDtos.NightPrice;
 import com.preen.preen_backend.inventory.domain.InventoryHold;
 import com.preen.preen_backend.inventory.domain.InventoryHold.HoldStatus;
 import com.preen.preen_backend.inventory.repository.InventoryHoldRepository.HoldView;
+
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +32,9 @@ public class InventoryService {
 
     /** 한 번에 조회·예약할 수 있는 최대 박수. */
     public static final int MAX_NIGHTS = 30;
+
+
+
     private final InventoryHoldRepository holdRepository;
     private final RoomInventoryRepository inventoryRepository;
 
@@ -83,6 +93,40 @@ public class InventoryService {
     }
 
 
+
+    /**객실 하나의 기간 재고 요약(서비스 내부용 record)
+     *
+     * @param available      모든 숙박일에 재고 행이 있고, 판매 마감이 아니며, 잔여가 1개 이상이면 true
+     * @param remainingRooms 기간 중 가장 적은 날의 잔여 수 (total - booked - held). 예약 불가면 null
+     * @param totalPrice     숙박일별 판매가의 합. 기준 인원 요금이며 추가 인원 요금은 포함하지 않는다. 예약 불가면 null
+     */
+    public record StaySummary(boolean available, Integer remainingRooms, BigDecimal totalPrice){
+    }
+
+
+    /**조회 전용. 선점하지 않는다. */
+    @Transactional(readOnly = true)
+    public Map<Long, StaySummary> summarize(Collection<Long> roomIds, LocalDate checkIn, LocalDate checkOut){
+        long nights = validateStay(checkIn, checkOut);
+
+        if(roomIds.isEmpty()){
+            return Map.of();
+        }
+
+        Map<Long, List<RoomInventory>> byRoom = inventoryRepository
+                .findForStay(roomIds, checkIn, checkOut).stream()
+                .collect(Collectors.groupingBy(RoomInventory::getRoomId));
+
+        Map<Long, StaySummary> result = new HashMap<>();
+        for (Long roomId : roomIds){
+            List<RoomInventory> rows = byRoom.getOrDefault(roomId,List.of());
+            result.put(roomId, summarizeRoom(rows, nights));
+        }
+        return result;
+    }
+
+
+
     // ---------- 내부 ----------
 
     /** 1박 이상, 최대 박수 이하인지 검사하고 박수를 돌려준다. */
@@ -95,6 +139,30 @@ public class InventoryService {
             throw new BusinessException(InventoryErrorCode.DATE_RANGE_TOO_LONG);
         }
         return nights;
+    }
+
+    /**
+     * 객실 하나의 기간 재고로 예약 가능 여부, 최소 잔여, 총액을 계산한다
+     */
+    static StaySummary summarizeRoom(List<RoomInventory> rows, long nights) {
+        // 모든 숙박일에 재고 행이 있고, 하루도 빠짐없이 판매 중·잔여 1개 이상이어야 예약 가능
+        boolean available = rows.size() == nights
+                && rows.stream().allMatch(RoomInventory::isAvailable);
+        if (!available) {
+            return new StaySummary(false, null, null);
+        }
+        int remainingRooms = rows.stream()
+                .mapToInt(RoomInventory::remaining)
+                .min()
+                .orElseThrow();
+
+
+        //  예약 가능할 때만 기간 총액을 계산
+        BigDecimal totalPrice = rows.stream()
+                .map(RoomInventory::getPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        return new StaySummary(true, remainingRooms, totalPrice);
     }
 
 }

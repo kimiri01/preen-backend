@@ -8,6 +8,7 @@ import com.preen.preen_backend.inventory.service.InventoryService;
 import com.preen.preen_backend.reservation.domain.ReservationPriceItem;
 import com.preen.preen_backend.reservation.domain.ReservationPriceItem.ItemType;
 import com.preen.preen_backend.reservation.domain.ReservationStatusHistory;
+import com.preen.preen_backend.reservation.dto.ReservationDtos;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -29,10 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import com.preen.preen_backend.inventory.dto.InventoryDtos.NightPrice;
-import com.preen.preen_backend.reservation.dto.ReservationDtos.CreateRequest;
-import com.preen.preen_backend.reservation.dto.ReservationDtos.RefundInfo;
-import com.preen.preen_backend.reservation.dto.ReservationDtos.ReservationResponse;
-import com.preen.preen_backend.reservation.dto.ReservationDtos.PriceItemResponse;
+import com.preen.preen_backend.reservation.dto.ReservationDtos.*;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -137,9 +135,9 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
 
         /** status가 없으면 전체, 있으면 그 상태만 거른 뒤 페이지를 나눈다. */
         @Transactional(readOnly = true)
-        public PageResponse<ReservationResponse> getMine(Long userId, Status status, int page, int size) {
+        public PageResponse<ReservationSummaryResponse> getMine(Long userId, Status status, int page, int size) {
             PageRequest pageable = pageable(page, size);
-            return toPage(status == null
+            return toSummaryPage(status == null
                     ? reservationRepository.findByUserId(userId, pageable)
                     : reservationRepository.findByUserIdAndStatus(userId, status, pageable));
         }
@@ -224,14 +222,38 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
                     Sort.by(Sort.Direction.DESC, "id"));
         }
 
-        private PageResponse<ReservationResponse> toPage(Page<Reservation> page) {
-            List<Long> ids = page.getContent().stream().map(Reservation::getId).toList();
-            Map<Long, List<ReservationPriceItem>> items = ids.isEmpty() ? Map.of()
-                    : priceItemRepository.findByReservationIdInOrderByIdAsc(ids).stream()
-                    .collect(Collectors.groupingBy(ReservationPriceItem::getReservationId));
-            Map<Long, RefundInfo> refunds = refundInfoProvider.findByReservationIds(ids);
-            return PageResponse.of(page, r -> toResponse(r, items.getOrDefault(r.getId(), List.of()),
-                    accommodationQueryService.getRoomInfo(r.getRoomId()), refunds.get(r.getId())));
+
+        /**
+         * 목록 한 페이지. 객실·숙소·사진을 ID로 모아 한 번씩만 조회한다.
+         * (예전에는 예약마다 getRoomInfo로 객실·숙소를 따로 조회해서 쿼리가 예약 수만큼 늘었다)
+         */
+        private PageResponse<ReservationSummaryResponse> toSummaryPage(Page<Reservation> page) {
+            List<Long> roomIds = page.getContent().stream()
+                    .map(Reservation::getRoomId)
+                    .distinct().toList();
+            Map<Long, RoomInfo> rooms = accommodationQueryService.getRoomInfos(roomIds);
+            Map<Long, String> images = accommodationQueryService.getMainImageUrls(
+                    rooms.values().stream().map(RoomInfo::accommodationId).distinct().toList());
+
+            return PageResponse.of(page, r -> {
+                RoomInfo room = rooms.get(r.getRoomId());
+                return new ReservationSummaryResponse(
+                        r.getId(),
+                        r.getReservationNo(),
+                        room.accommodationId(),
+                        room.accommodationName(),
+                        images.get(room.accommodationId()),
+                        room.roomId(),
+                        room.roomName(),
+                        r.getCheckIn(),
+                        r.getCheckOut(),
+                        r.getGuestCount(),
+                        r.getGuestName(),
+                        r.getTotalPrice(),
+                        r.getStatus().name(),
+                        r.getHoldExpiresAt()
+                );
+            });
         }
 
 

@@ -2,6 +2,7 @@ package com.preen.preen_backend.accommodation.service;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -163,6 +164,34 @@ public class AccommodationQueryService {
 
 		return toRoomInfo(room, accommodation);
 	}
+
+	/**여러 객실의 정보를 한 번에 조회한다(예약 목록용). 객실, 숙소가 없으면 결과에서 빠진다.*/
+	public Map<Long, RoomInfo> getRoomInfos(Collection<Long> roomIds){
+		if(roomIds.isEmpty()){
+			return Map.of();
+		}
+		List<Room> rooms = roomRepository.findAllById(roomIds);
+		Map<Long, Accommodation> accommodations = accommodationRepository
+				.findAllById(rooms.stream().map(Room::getAccommodationId).distinct().toList())
+				.stream()
+				.collect(Collectors.toMap(Accommodation::getId, Function.identity()));
+
+		return rooms.stream()
+				.filter(room->accommodations.containsKey(room.getAccommodationId()))
+				.collect(Collectors.toMap(Room::getId,
+						room -> toRoomInfo(room, accommodations.get(room.getAccommodationId()))));
+	}
+
+	/** 숙소별 대표 사진 (sort_order 첫 번째). 사진이 없는 숙소는 결과에 없다. */
+	public Map<Long, String> getMainImageUrls(Collection<Long> accommodationIds){
+		if(accommodationIds.isEmpty()){
+			return Map.of();
+		}
+		return accommodationImageRepository.findAllByAccommodationIdInOrderBySortOrderAsc(accommodationIds)
+				.stream()
+				.collect(Collectors.toMap(AccommodationImage::getAccommodationId, AccommodationImage::getImageUrl,(first,next)->first));
+	}
+
 
 
 	/** 이 회원이 숙소 주인(숙소 사업자의 호스트)인지 */
