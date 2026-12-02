@@ -24,6 +24,10 @@ public interface AccommodationRepository extends JpaRepository<Accommodation, Lo
 
 
 
+	/** 숙소가 이 사업자의 것인지 (accommodations.host_business_id만 본다) */
+	boolean existsByIdAndHostBusinessId(Long id, Long hostBusinessId);
+
+
 
 	/**
 	 * 숙소 목록 조회. namePattern, categoryId, regionId, guestCount는 각각 null이면 조건을 적용하지 않습니다.

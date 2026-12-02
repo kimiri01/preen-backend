@@ -285,8 +285,11 @@ public class AccommodationQueryService {
 
 	/** 이 회원이 숙소 주인(숙소 사업자의 호스트)인지 */
 	public boolean isOwnedBy(Long accommodationId, Long userId) {
-		return hostAccountRepository.countOwnedBy(accommodationId, userId) > 0;
+		return hostService.findBusinessIdOf(userId)
+				.map(businessId -> accommodationRepository.existsByIdAndHostBusinessId(accommodationId, businessId))
+				.orElse(false); // 사업자가 없는 일반 게스트 → 주인 아님
 	}
+
 
 	private RoomInfo toRoomInfo(Room room, Accommodation accommodation) {
 		return new RoomInfo(room.getId(), accommodation.getId(), accommodation.getName(), room.getName(),
@@ -323,7 +326,10 @@ public class AccommodationQueryService {
 	public void assertAccommodationOwner(Long accommodationId, Long userId) {
 		Accommodation accommodation = accommodationRepository.findById(accommodationId)
 				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND));
-		if (!hostService.getBusinessOf(userId).businessId().equals(accommodation.getHostBusinessId())) {
+
+		Long myBusinessId = hostService.getBusinessOf(userId).businessId();
+		boolean isOwner = myBusinessId.equals(accommodation.getHostBusinessId());
+		if (!isOwner) {
 			throw new BusinessException(AccommodationErrorCode.NOT_OWNER);
 		}
 	}
@@ -345,20 +351,15 @@ public class AccommodationQueryService {
 	 * 호스트의 객실 ID 목록. accommodationId를 주면 그 숙소의 객실만 돌려주고, 본인 숙소가 아니면 예외.
 	 */
 	public List<Long> getRoomIdsOfHost(Long userId, Long accommodationId) {
-		List<Long> accommodationIds;
+		// accommodationId를 주면 그 숙소의 객실만 돌려준다.
 		if (accommodationId != null) {
-			assertAccommodationOwner(accommodationId, userId);        // 이미 있는 메서드
-			accommodationIds = List.of(accommodationId);
-		} else {
-			Long businessId = hostService.getBusinessOf(userId).businessId();
-			accommodationIds = accommodationRepository.findByHostBusinessIdOrderByIdDesc(businessId).stream()
-					.map(Accommodation::getId).toList();
+			assertAccommodationOwner(accommodationId, userId);
+			return roomRepository.findIdsByAccommodationId(accommodationId);
 		}
-		if (accommodationIds.isEmpty()) {
-			return List.of();
-		}
-		return roomRepository.findByAccommodationIdIn(accommodationIds).stream()
-				.map(Room::getId).toList();
+
+		// accommodationId가 없으면 호스트의 전체 숙소의 객실을 돌려준다.
+		Long businessId = hostService.getBusinessOf(userId).businessId();
+		return roomRepository.findIdsByHostBusinessId(businessId);
 	}
 
 	public Map<Long, RoomInfo> getRoomInfos(Collection<Long> roomIds) {

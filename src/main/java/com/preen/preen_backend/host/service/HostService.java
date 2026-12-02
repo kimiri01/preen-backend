@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import com.preen.preen_backend.host.dto.HostDtos.*;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 
 @Service
@@ -64,13 +65,20 @@ public class HostService {
 
 
 
-    @Transactional
+    @Transactional(readOnly = true)
     public BusinessInfo getBusinessOf(Long userId){
         return businessRepository.findFirstByHostUserIdOrderByIdAsc(userId)
                 .map(b -> new BusinessInfo(b.getId(), b.getHostUserId()))
                 .orElseThrow(()-> new BusinessException(HostErrorCode.BUSINESS_NOT_FOUND));
 
 
+    }
+
+
+    // host: "이 회원의 사업자 ID" 는 host가 알려 준다
+    // (getBusinessOf는 사업자가 없으면 예외를 던지므로, 없을 수 있는 경우용 메서드가 하나 필요)
+    public Optional<Long> findBusinessIdOf(Long userId) {
+        return businessRepository.findFirstByHostUserIdOrderByIdAsc(userId).map(HostBusiness::getId);
     }
 
 

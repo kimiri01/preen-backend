@@ -16,7 +16,6 @@ import org.springframework.data.domain.Sort;
 import tools.jackson.core.JacksonException; // JsonProcessingException 대신 사용
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
 import com.preen.preen_backend.reservation.domain.Reservation;
 import com.preen.preen_backend.reservation.domain.Reservation.Status;
@@ -33,7 +32,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.preen.preen_backend.inventory.dto.InventoryDtos.NightPrice;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
-import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -162,11 +160,14 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             Reservation r = reservationRepository.findByReservationNo(reservationNo)
                     .orElseThrow(() -> new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND));
 
+            RoomInfo room = accommodationQueryService.getRoomInfo(r.getRoomId());
+
             //남의 숙소 예약은 없는 예약으로 응답한다.
-            if(!accommodationQueryService.getRoomIdsOfHost(hostUserId, null).contains(r.getRoomId())){
+            boolean isOwner = accommodationQueryService.isOwnedBy(room.accommodationId(), hostUserId);
+            if(!isOwner){
                 throw new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND);
             }
-            RoomInfo room = accommodationQueryService.getRoomInfo(r.getRoomId());
+
             List<PriceItemResponse> items = priceItemRepository
                     .findByReservationIdInOrderByIdAsc(List.of(r.getId()))
                     .stream()
