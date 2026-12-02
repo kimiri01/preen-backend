@@ -1,4 +1,4 @@
-package com.preen.preen_backend.host.domain;
+package com.preen.preen_backend.host.entity;
 
 
 

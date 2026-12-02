@@ -1,6 +1,6 @@
 package com.preen.preen_backend.host.repository;
 
-import com.preen.preen_backend.host.domain.HostBusiness;
+import com.preen.preen_backend.host.entity.HostBusiness;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;

@@ -1,7 +1,7 @@
 package com.preen.preen_backend.host.dto;
 
 
-import com.preen.preen_backend.host.domain.HostBusiness;
+import com.preen.preen_backend.host.entity.HostBusiness;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
