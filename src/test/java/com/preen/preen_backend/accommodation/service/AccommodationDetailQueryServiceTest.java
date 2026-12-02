@@ -151,7 +151,7 @@ class AccommodationDetailQueryServiceTest {
 				"조용한 한옥 숙소입니다.", "서울 종로구 계동길 1", BigDecimal.ZERO, BigDecimal.ZERO,
 				LocalTime.of(15, 0), LocalTime.of(11, 0), LocalDateTime.of(2026, 11, 1, 0, 0));
 		ReflectionTestUtils.setField(accommodation, "id", ACCOMMODATION_ID); // id는 DB가 만들기 때문에 직접 넣어 줍니다
-		accommodation.changeListingStatus(status);
+		ReflectionTestUtils.setField(accommodation, "listingStatus", status);
 		return accommodation;
 	}
 
