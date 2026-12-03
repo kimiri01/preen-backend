@@ -19,7 +19,10 @@ public class ImageController {
         this.imageUploadService = imageUploadService;
     }
 
-    /** 로그인한 사용자만 호출할 수 있다. 숙소, 객실, 리뷰가 반환된 URL을 저장한다. */
+    /**
+     * 로그인한 사용자만 호출할 수 있다. 숙소, 객실, 리뷰가 반환된 URL을 저장한다.
+     * 저장한 파일은 /uploads/** 로 누구나 볼 수 있으므로 비공개 파일(사업자등록증 등)은 이 API로 올리지 않는다.
+     */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<ImageUploadResponse> upload(@RequestPart("file") MultipartFile file) {
         return ApiResponse.ok(new ImageUploadResponse(imageUploadService.upload(file)));

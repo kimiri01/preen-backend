@@ -45,3 +45,6 @@ application-local.yml
 
 ### IntelliJ HTTP Client: 계정 정보 ###
 httpTest
+
+### 로컬 디스크에 업로드한 이미지 (storage.local-root-dir 기본값 ./uploads) ###
+/uploads/
