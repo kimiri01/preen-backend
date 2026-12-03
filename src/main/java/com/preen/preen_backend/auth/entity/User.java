@@ -12,7 +12,9 @@ import lombok.*;
 @Table(name = "users")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User extends BaseTimeEntity {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Enumerated(EnumType.STRING)
@@ -36,5 +38,11 @@ public class User extends BaseTimeEntity {
         user.role = UserRole.GUEST;
         user.status = "ACTIVE";
         return user;
+    }
+
+    // USER-002: 회원 탈퇴 상태와 탈퇴 시각을 기록합니다.
+    public void withdraw(Instant withdrawnAt) {
+        this.status = "WITHDRAWN";
+        this.deletedAt = withdrawnAt;
     }
 }
