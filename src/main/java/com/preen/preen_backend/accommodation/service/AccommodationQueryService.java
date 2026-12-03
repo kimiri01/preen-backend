@@ -309,6 +309,26 @@ public class AccommodationQueryService {
 				.collect(Collectors.toMap(AccommodationImage::getAccommodationId, AccommodationImage::getImageUrl,(first,next)->first));
 	}
 
+	/** 공개(LISTED) 숙소의 판매 중(ACTIVE) 객실을 id 순으로 돌려준다. 없거나 공개되지 않은 숙소면 ACCOMMODATION_NOT_FOUND(상세 조회와 같은 404). */
+	public List<RoomInfo> getActiveRoomsOfListedAccommodation(Long accommodationId) {
+		Accommodation accommodation = accommodationRepository.findById(accommodationId)
+				.filter(Accommodation::isListed)
+				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND));
+		return roomRepository.findByAccommodationIdOrderByIdAsc(accommodationId).stream()
+				.filter(Room::isActive)
+				.map(room -> toRoomInfo(room, accommodation))
+				.toList();
+	}
+
+	/** 객실별 대표 사진 (sort_order 첫 번째). 사진이 없는 객실은 결과에 없다. */
+	public Map<Long, String> getRoomMainImageUrls(Collection<Long> roomIds) {
+		if (roomIds.isEmpty()) {
+			return Map.of();
+		}
+		return roomImageRepository.findByRoomIdInOrderBySortOrderAsc(roomIds).stream()
+				.collect(Collectors.toMap(RoomImage::getRoomId, RoomImage::getImageUrl, (first, next) -> first));
+	}
+
 
 
 	/** 이 회원이 숙소 주인(숙소 사업자의 호스트)인지 */

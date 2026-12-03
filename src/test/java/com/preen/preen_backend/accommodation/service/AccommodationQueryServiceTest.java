@@ -23,6 +23,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +46,7 @@ import com.preen.preen_backend.accommodation.domain.AccommodationCategory;
 import com.preen.preen_backend.accommodation.domain.AccommodationImage;
 import com.preen.preen_backend.accommodation.domain.Region;
 import com.preen.preen_backend.accommodation.domain.Room;
+import com.preen.preen_backend.accommodation.domain.RoomImage;
 import com.preen.preen_backend.accommodation.dto.AccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.CategoryResponse;
 import com.preen.preen_backend.accommodation.dto.RegionResponse;
@@ -55,6 +57,7 @@ import com.preen.preen_backend.accommodation.repository.AccommodationImageReposi
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.CategoryRepository;
 import com.preen.preen_backend.accommodation.repository.RegionRepository;
+import com.preen.preen_backend.accommodation.repository.RoomImageRepository;
 import com.preen.preen_backend.accommodation.repository.RoomPriceRepository;
 import com.preen.preen_backend.accommodation.repository.RoomRepository;
 import com.preen.preen_backend.common.response.PageResponse;
@@ -72,6 +75,7 @@ class AccommodationQueryServiceTest {
 	@Mock private AccommodationImageRepository accommodationImageRepository;
 	@Mock private RoomPriceRepository roomPriceRepository;
 	@Mock private RoomRepository roomRepository;
+	@Mock private RoomImageRepository roomImageRepository;
 
 	// @InjectMocks: 서비스 생성자에 위의 가짜 Repository를 타입에 맞춰 넣어 줍니다.
 	// 서비스에 새 Repository가 추가돼도(예: 객실·환불 정책) 테스트 코드를 고치지 않아도 컴파일됩니다.
@@ -321,6 +325,58 @@ class AccommodationQueryServiceTest {
 		// 빈 목록이면 DB를 조회하지 않는다
 		assertTrue(service.getMainImageUrls(List.of()).isEmpty());
 		verify(accommodationImageRepository, times(1)).findAllByAccommodationIdInOrderBySortOrderAsc(any());
+	}
+
+	// ===== 다른 feature용: 숙소 상세의 기간별 예약 가능 여부 조회(inventory)에서 쓰는 객실 조회 =====
+
+	@Test
+	@DisplayName("공개 숙소의 객실 중 판매 중(ACTIVE)인 것만 id 순으로 객실 정보로 돌려준다")
+	void getActiveRoomsOfListedAccommodationSkipsInactiveRooms() {
+		when(accommodationRepository.findById(10L))
+				.thenReturn(Optional.of(accommodation(10L, 1L, 1L, "제주 스테이")));
+		Room stopped = room(3L, 10L, "중지 객실");
+		ReflectionTestUtils.setField(stopped, "status", Room.RoomStatus.INACTIVE);
+		when(roomRepository.findByAccommodationIdOrderByIdAsc(10L))
+				.thenReturn(List.of(room(1L, 10L, "오션뷰"), room(2L, 10L, "가든"), stopped));
+
+		List<RoomInfo> result = service.getActiveRoomsOfListedAccommodation(10L);
+
+		assertEquals(List.of(1L, 2L), result.stream().map(RoomInfo::roomId).toList());
+		assertEquals("오션뷰", result.get(0).roomName());
+		assertEquals("제주 스테이", result.get(0).accommodationName());
+		assertEquals(new BigDecimal("120000"), result.get(0).nightlyPrice());
+	}
+
+	@Test
+	@DisplayName("없거나 공개되지 않은 숙소는 ACCOMMODATION_NOT_FOUND(404)이고, 객실을 조회하지 않는다")
+	void getActiveRoomsOfListedAccommodationRejectsHiddenAccommodation() {
+		Accommodation hidden = accommodation(10L, 1L, 1L, "숨긴 스테이");
+		ReflectionTestUtils.setField(hidden, "listingStatus", ListingStatus.HIDDEN);
+		when(accommodationRepository.findById(10L)).thenReturn(Optional.of(hidden));
+		when(accommodationRepository.findById(11L)).thenReturn(Optional.empty());
+
+		BusinessException hiddenError = assertThrows(BusinessException.class,
+				() -> service.getActiveRoomsOfListedAccommodation(10L));
+		BusinessException missingError = assertThrows(BusinessException.class,
+				() -> service.getActiveRoomsOfListedAccommodation(11L));
+
+		assertEquals(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND, hiddenError.getErrorCode());
+		assertEquals(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND, missingError.getErrorCode());
+		verify(roomRepository, never()).findByAccommodationIdOrderByIdAsc(any());
+	}
+
+	@Test
+	@DisplayName("객실별 대표 사진은 정렬 순서 첫 번째만 남기고, 사진이 없는 객실은 결과에 없다")
+	void getRoomMainImageUrlsKeepsFirstImagePerRoom() {
+		when(roomImageRepository.findByRoomIdInOrderBySortOrderAsc(List.of(1L, 2L))).thenReturn(List.of(
+				RoomImage.of(1L, "ocean-main.jpg", 0),
+				RoomImage.of(1L, "ocean-bath.jpg", 1)));
+
+		assertEquals(Map.of(1L, "ocean-main.jpg"), service.getRoomMainImageUrls(List.of(1L, 2L)));
+
+		// 빈 목록이면 DB를 조회하지 않는다
+		assertTrue(service.getRoomMainImageUrls(List.of()).isEmpty());
+		verify(roomImageRepository, times(1)).findByRoomIdInOrderBySortOrderAsc(any());
 	}
 
 	// ===== 테스트 도우미 =====
