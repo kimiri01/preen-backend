@@ -390,12 +390,4 @@ public class AccommodationQueryService {
 		return roomRepository.findIdsByHostBusinessId(businessId);
 	}
 
-	public Map<Long, RoomInfo> getRoomInfos(Collection<Long> roomIds) {
-		List<Room> rooms = roomRepository.findAllById(roomIds);
-		Map<Long, Accommodation> accommodations = accommodationRepository
-				.findAllById(rooms.stream().map(Room::getAccommodationId).distinct().toList()).stream()
-				.collect(Collectors.toMap(Accommodation::getId, Function.identity()));
-		return rooms.stream().collect(Collectors.toMap(Room::getId,
-				r -> toRoomInfo(r, accommodations.get(r.getAccommodationId()))));
-	}
 }

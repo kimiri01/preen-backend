@@ -105,7 +105,7 @@ class RoomAvailabilityQueryServiceTest {
 	@DisplayName("없거나 공개되지 않은 숙소는 ACCOMMODATION_NOT_FOUND(404)이고, 재고를 조회하지 않는다")
 	void getThrowsNotFoundWhenNotListed() {
 		Accommodation hidden = accommodation();
-		hidden.changeListingStatus(ListingStatus.HIDDEN);
+		ReflectionTestUtils.setField(hidden, "listingStatus", ListingStatus.HIDDEN); // 상태 전이 메서드만 있어 테스트에서는 직접 넣는다
 		when(accommodationRepository.findById(ACCOMMODATION_ID)).thenReturn(Optional.of(hidden));
 
 		BusinessException exception = assertThrows(BusinessException.class,
@@ -145,7 +145,7 @@ class RoomAvailabilityQueryServiceTest {
 
 	private void listedAccommodation() {
 		Accommodation accommodation = accommodation();
-		accommodation.changeListingStatus(ListingStatus.LISTED);
+		ReflectionTestUtils.setField(accommodation, "listingStatus", ListingStatus.LISTED); // 상태 전이 메서드만 있어 테스트에서는 직접 넣는다
 		when(accommodationRepository.findById(ACCOMMODATION_ID)).thenReturn(Optional.of(accommodation));
 	}
 
