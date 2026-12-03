@@ -29,6 +29,8 @@ import com.preen.preen_backend.accommodation.domain.AccommodationImage;
 import com.preen.preen_backend.accommodation.domain.Amenity;
 import com.preen.preen_backend.accommodation.domain.Region;
 import com.preen.preen_backend.accommodation.dto.AccommodationDetailResponse;
+import com.preen.preen_backend.accommodation.dto.RefundPolicyResponse;
+import com.preen.preen_backend.accommodation.dto.RefundRule;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
@@ -53,13 +55,15 @@ class AccommodationDetailQueryServiceTest {
 	private final RegionRepository regionRepository = mock(RegionRepository.class);
 	private final AccommodationImageRepository accommodationImageRepository = mock(AccommodationImageRepository.class);
 	private final AmenityRepository amenityRepository = mock(AmenityRepository.class);
+	// 환불정책 조회. 따로 정하지 않으면 Optional.empty()(정책 없음)를 돌려줍니다.
+	private final AccommodationQueryService accommodationQueryService = mock(AccommodationQueryService.class);
 
 	private AccommodationDetailQueryService service;
 
 	@BeforeEach
 	void setUp() {
 		service = new AccommodationDetailQueryService(accommodationRepository, categoryRepository,
-				regionRepository, accommodationImageRepository, amenityRepository);
+				regionRepository, accommodationImageRepository, amenityRepository, accommodationQueryService);
 	}
 
 	@Test
@@ -91,6 +95,28 @@ class AccommodationDetailQueryServiceTest {
 		assertEquals("한옥", response.categoryName());
 		assertEquals(List.of("main.jpg", "room.jpg"), response.imageUrls()); // 정렬 순서 유지 (첫 번째가 대표 사진)
 		assertEquals(List.of("와이파이", "주차"), response.amenities());
+		assertEquals(LocalTime.of(15, 0), response.checkInTime());
+		assertEquals(LocalTime.of(11, 0), response.checkOutTime());
+	}
+
+	@Test
+	@DisplayName("적용 중인 환불정책이 있으면 응답에 담고, 없으면 null로 돌려준다")
+	void getDetailIncludesActiveRefundPolicy() {
+		// given: 공개 숙소와 그 숙소의 환불정책이 있다
+		when(accommodationRepository.findById(ACCOMMODATION_ID))
+				.thenReturn(Optional.of(accommodation(ListingStatus.LISTED)));
+		RefundPolicyResponse policy = new RefundPolicyResponse(5L, "v1", "환불 안내",
+				List.of(new RefundRule(7, BigDecimal.ONE)));
+		when(accommodationQueryService.getActiveRefundPolicy(ACCOMMODATION_ID)).thenReturn(Optional.of(policy));
+
+		// when & then: 예약 생성과 같은 정책이 그대로 담긴다
+		assertEquals(policy, service.getDetail(ACCOMMODATION_ID).refundPolicy());
+
+		// given: 환불정책이 없다
+		when(accommodationQueryService.getActiveRefundPolicy(ACCOMMODATION_ID)).thenReturn(Optional.empty());
+
+		// when & then: null로 돌려준다 (프론트가 "등록된 환불정책이 없습니다"로 표시)
+		assertNull(service.getDetail(ACCOMMODATION_ID).refundPolicy());
 	}
 
 	@Test
