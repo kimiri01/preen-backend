@@ -2,6 +2,7 @@ package com.preen.preen_backend.reservation.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -11,11 +12,13 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -30,19 +33,28 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.preen.preen_backend.accommodation.dto.RefundPolicyResponse;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.auth.dto.MemberProfileResponse;
+import com.preen.preen_backend.auth.service.MemberProfileQueryService;
+import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.response.PageResponse;
+import com.preen.preen_backend.inventory.exception.InventoryErrorCode;
+import com.preen.preen_backend.inventory.service.InventoryService;
 import com.preen.preen_backend.reservation.domain.Reservation;
 import com.preen.preen_backend.reservation.domain.Reservation.Status;
+import com.preen.preen_backend.reservation.dto.ReservationDtos.CreateRequest;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.ReservationSummaryResponse;
+import com.preen.preen_backend.reservation.exception.ReservationErrorCode;
 import com.preen.preen_backend.reservation.repository.ReservationPriceItemRepository;
 import com.preen.preen_backend.reservation.repository.ReservationRepository;
+import tools.jackson.databind.ObjectMapper;
 
 /**
- * 내 예약 목록(ReservationService.getMine) 단위 테스트.
+ * 예약 서비스(ReservationService) 단위 테스트.
  * DB 없이 Repository·숙소 서비스를 가짜(mock)로 바꿔서, 목록 응답을 가볍게 만들고
- * 객실·숙소·숙소 사진을 예약마다가 아니라 한 번에 조회하는지 검사합니다.
+ * 객실·숙소·숙소 사진을 예약마다가 아니라 한 번에 조회하는지, 예약 생성 때 실제 회원 정보를 쓰는지 검사합니다.
  */
 class ReservationServiceTest {
 
@@ -52,13 +64,66 @@ class ReservationServiceTest {
     @Mock private ReservationPriceItemRepository priceItemRepository;
     @Mock private AccommodationQueryService accommodationQueryService;
     @Mock private RefundInfoProvider refundInfoProvider;
+    @Mock private MemberProfileQueryService memberProfileQueryService;
+    @Mock private InventoryService inventoryService;
+    @Mock private ObjectMapper objectMapper;
 
-    // 목록 조회에 쓰지 않는 나머지 의존성(재고·이벤트·트랜잭션 등) 자리에는 null이 들어갑니다.
+    // 테스트에 쓰지 않는 나머지 의존성(이벤트·트랜잭션 등) 자리에는 null이 들어갑니다.
     @InjectMocks private ReservationService service;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
+        // record라 mock 대신 실제 값을 넣습니다
+        ReflectionTestUtils.setField(service, "properties", new ReservationProperties(Duration.ofMinutes(10)));
+    }
+
+    @Test
+    @DisplayName("예약 생성: 성인이 아니면 ADULT_ONLY이고 객실은 조회하지 않는다")
+    void createRejectsMinor() {
+        when(memberProfileQueryService.getProfile(USER_ID))
+                .thenReturn(new MemberProfileResponse("김미성", "010-1111-2222", false));
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> service.create(USER_ID, createRequest(null, null)));
+
+        assertEquals(ReservationErrorCode.ADULT_ONLY, exception.getErrorCode());
+        verifyNoInteractions(accommodationQueryService);
+    }
+
+    @Test
+    @DisplayName("예약 생성: 예약자 이름·전화번호를 비우면 실제 회원 정보로 저장한다")
+    void createUsesMemberContactWhenGuestInfoIsEmpty() {
+        when(memberProfileQueryService.getProfile(USER_ID))
+                .thenReturn(new MemberProfileResponse("김예약", "010-2222-3333", true));
+        givenBookableRoom();
+        // 저장한 예약만 확인하면 되므로, 재고 선점 단계에서 멈춥니다
+        when(inventoryService.hold(any(), any(), any(), any(), any()))
+                .thenThrow(new BusinessException(InventoryErrorCode.SOLD_OUT));
+
+        assertThrows(BusinessException.class, () -> service.create(USER_ID, createRequest(null, null)));
+
+        ArgumentCaptor<Reservation> saved = ArgumentCaptor.forClass(Reservation.class);
+        verify(reservationRepository).save(saved.capture());
+        assertEquals("김예약", saved.getValue().getGuestName());
+        assertEquals("010-2222-3333", saved.getValue().getGuestPhone());
+    }
+
+    @Test
+    @DisplayName("예약 생성: 회원 전화번호가 없고 요청에도 없으면 가짜 번호 대신 null로 저장한다")
+    void createStoresNullPhoneWhenMemberHasNone() {
+        when(memberProfileQueryService.getProfile(USER_ID))
+                .thenReturn(new MemberProfileResponse("김예약", null, true));
+        givenBookableRoom();
+        when(inventoryService.hold(any(), any(), any(), any(), any()))
+                .thenThrow(new BusinessException(InventoryErrorCode.SOLD_OUT));
+
+        assertThrows(BusinessException.class, () -> service.create(USER_ID, createRequest("박손님", null)));
+
+        ArgumentCaptor<Reservation> saved = ArgumentCaptor.forClass(Reservation.class);
+        verify(reservationRepository).save(saved.capture());
+        assertEquals("박손님", saved.getValue().getGuestName());
+        assertNull(saved.getValue().getGuestPhone());
     }
 
     @Test
@@ -130,6 +195,21 @@ class ReservationServiceTest {
         ReflectionTestUtils.setField(reservation, "id", id); // id는 DB가 만들기 때문에 직접 넣어 줍니다
         ReflectionTestUtils.setField(reservation, "totalPrice", new BigDecimal("240000"));
         return reservation;
+    }
+
+    // 10번 숙소의 1번 객실이 판매 중이고 환불정책이 있으며, 요청한 회원은 숙소 주인이 아니다
+    private void givenBookableRoom() {
+        when(accommodationQueryService.getRoomInfo(1L)).thenReturn(roomInfo(1L, 10L, "제주 스테이", "오션뷰"));
+        when(accommodationQueryService.isOwnedBy(10L, USER_ID)).thenReturn(false);
+        when(accommodationQueryService.getActiveRefundPolicy(10L))
+                .thenReturn(Optional.of(new RefundPolicyResponse(1L, "v1", null, List.of())));
+        when(objectMapper.writeValueAsString(any())).thenReturn("{}");
+        when(reservationRepository.save(any(Reservation.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    private static CreateRequest createRequest(String guestName, String guestPhone) {
+        LocalDate checkIn = LocalDate.now().plusDays(10);
+        return new CreateRequest(1L, checkIn, checkIn.plusDays(2), 2, guestName, guestPhone);
     }
 
     private static RoomInfo roomInfo(Long roomId, Long accommodationId, String accommodationName, String roomName) {

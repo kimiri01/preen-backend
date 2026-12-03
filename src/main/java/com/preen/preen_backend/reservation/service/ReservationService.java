@@ -43,7 +43,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import com.preen.preen_backend.reservation.service.TempUserService.UserMeResponse;
+import com.preen.preen_backend.auth.dto.MemberProfileResponse;
+import com.preen.preen_backend.auth.service.MemberProfileQueryService;
 
 
 
@@ -61,7 +62,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
         private final ReservationRepository reservationRepository;
         private final ReservationPriceItemRepository priceItemRepository;
         private final ReservationStatusHistoryRepository historyRepository;
-        private final TempUserService userService;  //이후 실제 UserSerice생성된다면 변경되어야 함.
+        private final MemberProfileQueryService memberProfileQueryService;
         private final AccommodationQueryService accommodationQueryService;
         private final InventoryService inventoryService;
         private final RefundInfoProvider refundInfoProvider;
@@ -85,7 +86,8 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             if (!request.checkOut().isAfter(request.checkIn()) || request.checkIn().isBefore(today)) {
                 throw new BusinessException(ReservationErrorCode.INVALID_DATES);
             }
-            if (!userService.isAdult(userId)) {
+            MemberProfileResponse member = memberProfileQueryService.getProfile(userId);
+            if (!member.adult()) {
                 throw new BusinessException(ReservationErrorCode.ADULT_ONLY);
             }
             RoomInfo room = accommodationQueryService.getRoomInfo(request.roomId());
@@ -101,9 +103,9 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             RefundPolicyResponse policy = accommodationQueryService.getActiveRefundPolicy(room.accommodationId())
                     .orElseThrow(() -> new BusinessException(ReservationErrorCode.ROOM_NOT_AVAILABLE));
 
-            UserMeResponse me = userService.getMe(userId);
-            String guestName = request.guestName() != null ? request.guestName().trim() : me.name();
-            String guestPhone = request.guestPhone() != null ? request.guestPhone() : me.phone();
+            // 예약자 이름·전화번호를 비워 보내면 회원 정보를 쓴다. 회원 전화번호도 없으면 null로 저장한다.
+            String guestName = request.guestName() != null ? request.guestName().trim() : member.name();
+            String guestPhone = request.guestPhone() != null ? request.guestPhone() : member.phone();
             LocalDateTime holdExpiresAt = now.plus(properties.holdDuration());
 
             Reservation reservation = reservationRepository.save(Reservation.pending(
