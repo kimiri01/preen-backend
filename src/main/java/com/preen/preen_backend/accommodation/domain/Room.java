@@ -111,4 +111,9 @@ public class Room {
     public boolean isActive() {
         return status == RoomStatus.ACTIVE;
     }
+
+    /** 객실 판매 상태를 바꾼다 (ACTIVE: 판매 중, INACTIVE: 판매 중지). */
+    public void changeStatus(RoomStatus status) {
+        this.status = status;
+    }
 }

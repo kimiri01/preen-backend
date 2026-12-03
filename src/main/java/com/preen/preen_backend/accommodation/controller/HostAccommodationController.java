@@ -76,6 +76,17 @@ public class HostAccommodationController {
         return ApiResponse.ok(hostAccommodationService.updateRoom(authUser.userId(), id, roomId, request));
     }
 
+    /**
+     * 객실 판매 상태 변경 (ACTIVE: 판매 중, INACTIVE: 판매 중지). 공개 중인 숙소의 마지막 판매 객실은 중지할 수 없다.
+     */
+    @PatchMapping("/{id}/rooms/{roomId}/status")
+    public ApiResponse<RoomResponse> changeRoomStatus(@AuthenticationPrincipal AuthenticatedUser authUser,
+                                                      @PathVariable Long id,
+                                                      @PathVariable Long roomId,
+                                                      @Valid @RequestBody RoomStatusUpdateRequest request) {
+        return ApiResponse.ok(hostAccommodationService.changeRoomStatus(authUser.userId(), id, roomId, request));
+    }
+
 
     @PutMapping("/{id}/refund-policy")
     public ApiResponse<RefundPolicyResponse> putRefundPolicy(@AuthenticationPrincipal AuthenticatedUser authUser,

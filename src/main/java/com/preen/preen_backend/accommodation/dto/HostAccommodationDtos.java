@@ -92,6 +92,12 @@ public final class HostAccommodationDtos {
     ) {
     }
 
+    /** 객실 판매 상태 변경. ACTIVE(판매 중) 또는 INACTIVE(판매 중지) */
+    public record RoomStatusUpdateRequest(
+            @NotNull(message = "객실 판매 상태를 선택해 주세요.") Room.RoomStatus status
+    ) {
+    }
+
     /**
      * 호스트의 내 숙소 목록 한 줄. 공개 상태와 관계없이 모두 나온다.
      *

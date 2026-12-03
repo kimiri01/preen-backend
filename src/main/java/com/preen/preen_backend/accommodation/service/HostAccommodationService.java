@@ -175,6 +175,29 @@ public class HostAccommodationService {
         return queryService.toRoomResponse(room, imageUrls);
     }
 
+    /**
+     * 객실 판매 상태 변경 (ACTIVE ↔ INACTIVE). 공개 중(LISTED)인 숙소의 마지막 판매 객실은 중지할 수 없다.
+     * 동시에 두 객실을 중지해 판매 객실이 0개가 되는 것을 막으려고 숙소 행을 잠근다.
+     */
+    public RoomResponse changeRoomStatus(Long userId, Long accommodationId, Long roomId, RoomStatusUpdateRequest request) {
+        Accommodation accommodation = loadOwnedForUpdate(accommodationId, userId);
+        Room room = roomRepository.findById(roomId)
+                .filter(r -> r.getAccommodationId().equals(accommodationId))
+                .orElseThrow(() -> new BusinessException(AccommodationErrorCode.ROOM_NOT_FOUND));
+
+        boolean isDeactivating = room.isActive() && request.status() == Room.RoomStatus.INACTIVE;
+        boolean isLastActiveRoom = roomRepository
+                .countByAccommodationIdAndStatus(accommodationId, Room.RoomStatus.ACTIVE) <= 1;
+        if (isDeactivating && accommodation.isListed() && isLastActiveRoom) {
+            throw new BusinessException(AccommodationErrorCode.LAST_ACTIVE_ROOM);
+        }
+
+        room.changeStatus(request.status());
+        List<String> imageUrls = roomImageRepository.findByRoomIdInOrderBySortOrderAsc(List.of(roomId)).stream()
+                .map(RoomImage::getImageUrl).toList();
+        return queryService.toRoomResponse(room, imageUrls);
+    }
+
 
 
     //----------환불 정책------------------

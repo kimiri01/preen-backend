@@ -18,6 +18,9 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 
     boolean existsByAccommodationIdAndStatus(Long accommodationId, Room.RoomStatus status);
 
+    /** 숙소에서 해당 판매 상태인 객실 수 */
+    long countByAccommodationIdAndStatus(Long accommodationId, Room.RoomStatus status);
+
     /** 숙소의 모든 객실 ID */
     @Query("select r.id from Room r where r.accommodationId = :accommodationId")
     List<Long> findIdsByAccommodationId(@Param("accommodationId") Long accommodationId);
