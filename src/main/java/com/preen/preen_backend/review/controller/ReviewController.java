@@ -1,0 +1,51 @@
+package com.preen.preen_backend.review.controller;
+
+import com.preen.preen_backend.common.response.ApiResponse;
+import com.preen.preen_backend.common.security.AuthenticatedUser;
+import com.preen.preen_backend.review.dto.ReviewCreateRequest;
+import com.preen.preen_backend.review.dto.ReviewListResponse;
+import com.preen.preen_backend.review.dto.ReviewResponse;
+import com.preen.preen_backend.review.service.ReviewCommandService;
+import com.preen.preen_backend.review.service.ReviewQueryService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 음악 리뷰 API
+ * 리뷰 작성은 로그인한 회원만, 숙소 리뷰 목록은 AccommodationSecurityRules(/api/accommodations/** GET)에 따라 누구나 볼 수 있다.
+ */
+@RestController
+@RequiredArgsConstructor
+public class ReviewController {
+
+    private final ReviewCommandService reviewCommandService;
+    private final ReviewQueryService reviewQueryService;
+
+    /** 이용을 마친 내 예약에 음악 리뷰 작성 (예약당 1개) */
+    @PostMapping("/api/reservations/{reservationNo}/review")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<ReviewResponse> createReview(
+            @AuthenticationPrincipal AuthenticatedUser authUser,
+            @PathVariable("reservationNo") String reservationNo,
+            @Valid @RequestBody ReviewCreateRequest request) {
+        return ApiResponse.ok(reviewCommandService.createReview(authUser.userId(), reservationNo, request));
+    }
+
+    /** 숙소 리뷰 목록 (평균 별점, 리뷰 수, 최신순 페이지) */
+    @GetMapping("/api/accommodations/{accommodationId:\\d+}/reviews")
+    public ApiResponse<ReviewListResponse> getAccommodationReviews(
+            @PathVariable("accommodationId") Long accommodationId,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size) {
+        return ApiResponse.ok(reviewQueryService.getAccommodationReviews(accommodationId, page, size));
+    }
+}
