@@ -4,8 +4,8 @@ package com.preen.preen_backend.reservation.controller;
 import com.preen.preen_backend.common.response.ApiResponse;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.common.security.AuthenticatedUser;
-import com.preen.preen_backend.reservation.domain.Reservation.Status;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.*;
+import com.preen.preen_backend.reservation.domain.Reservation.Status;
 import com.preen.preen_backend.reservation.service.ReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -37,10 +37,32 @@ public class ReservationController {
     }
 
 
-    @GetMapping("/api/reservations/{id}")
-    public ApiResponse<ReservationResponse> getDetail(@AuthenticationPrincipal AuthenticatedUser authUser,
-                                                      @PathVariable Long id) {
-        return ApiResponse.ok(reservationService.getDetail(authUser.userId(), id));
+
+
+    @GetMapping("/api/reservations/{reservationNo}")
+    public ApiResponse<ReservationResponse> getDetail(@AuthenticationPrincipal AuthenticatedUser  authUser,
+                                                      @PathVariable String reservationNo) {
+        return ApiResponse.ok(reservationService.getDetail(authUser.userId(), reservationNo));
+    }
+
+
+    /** 호스트 본인 숙소의 예약 목록. HOST 전용. */
+    @GetMapping("/api/host/reservations")
+    //@ModelAttribute를 쓰면 쿼리 파라미터 이름이 record 필드 이름과 같을 때 자동으로 채워집니다.
+
+    public ApiResponse<PageResponse<HostReservationSummary>> getForHost(@AuthenticationPrincipal AuthenticatedUser  authUser,
+                                                                     @ModelAttribute HostReservationSearch search,
+                                                                     @RequestParam(defaultValue = "0") int page,
+                                                                     @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.ok(reservationService.getForHost(authUser.userId(), search, page, size));
+    }
+
+
+    /** 호스트 본인 숙소의 예약 상세. HOST 전용. */
+    @GetMapping("/api/host/reservations/{reservationNo}")
+    public ApiResponse<HostReservationDetail> getDetailForHost(@AuthenticationPrincipal AuthenticatedUser authUser,
+                                          @PathVariable String reservationNo){
+        return ApiResponse.ok(reservationService.getDetailForHost(authUser.userId(),reservationNo));
     }
 
 

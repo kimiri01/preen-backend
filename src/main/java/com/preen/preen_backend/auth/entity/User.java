@@ -37,4 +37,11 @@ public class User extends BaseTimeEntity {
         user.status = "ACTIVE";
         return user;
     }
+
+    // 사업자 등록을 마친 일반 회원을 호스트로 바꿉니다. 관리자(ADMIN)는 그대로 둡니다.
+    public void promoteToHost() {
+        if (role == UserRole.GUEST) {
+            role = UserRole.HOST;
+        }
+    }
 }
