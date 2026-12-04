@@ -18,6 +18,7 @@ import com.preen.preen_backend.accommodation.domain.AccommodationCategory;
 import com.preen.preen_backend.accommodation.domain.RefundPolicy;
 import com.preen.preen_backend.accommodation.domain.Region;
 import com.preen.preen_backend.accommodation.domain.Room;
+import com.preen.preen_backend.accommodation.dto.AdminAccommodationDetailResponse;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
@@ -34,7 +35,7 @@ import com.preen.preen_backend.common.security.UserRole;
 
 import lombok.RequiredArgsConstructor;
 
-/** 관리자 숙소 검수 목록 조회 */
+/** 관리자 숙소 검수 목록·상세 조회 */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -48,14 +49,12 @@ public class AdminAccommodationQueryService {
 	private final CategoryRepository categoryRepository;
 	private final RoomRepository roomRepository;
 	private final RefundPolicyRepository refundPolicyRepository;
+	private final AccommodationQueryService accommodationQueryService;
 
 	/** 판매 상태별 숙소 목록을 오래된 등록 순으로 반환한다. ADMIN만 호출할 수 있다. */
 	public PageResponse<AdminAccommodationSummaryResponse> getAccommodations(AuthenticatedUser user,
 			ListingStatus status, int page, int size) {
-		boolean isAdmin = user.role() == UserRole.ADMIN;
-		if (!isAdmin) {
-			throw new BusinessException(AccommodationErrorCode.ADMIN_ONLY);
-		}
+		assertAdmin(user);
 
 		int safePage = Math.max(page, 0);
 		int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
@@ -93,5 +92,27 @@ public class AdminAccommodationQueryService {
 						roomCounts.getOrDefault(accommodation.getId(), 0L),
 						withRefundPolicy.contains(accommodation.getId()));
 		return PageResponse.of(result, toResponse);
+	}
+
+	/** 검수용 숙소 상세. 공개 상태와 관계없이 조회하고, 판매 중지 객실과 사업자 정보도 포함한다. ADMIN만 호출할 수 있다. */
+	public AdminAccommodationDetailResponse getDetail(AuthenticatedUser user, Long accommodationId) {
+		assertAdmin(user);
+
+		Accommodation accommodation = accommodationRepository.findById(accommodationId)
+				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND));
+		AdminAccommodationDetailResponse.Business business = hostAccountRepository
+				.findBusiness(accommodation.getHostBusinessId())
+				.map(view -> new AdminAccommodationDetailResponse.Business(view.getBusinessName(),
+						view.getBusinessRegistrationNo()))
+				.orElse(null);
+		return AdminAccommodationDetailResponse.of(accommodationQueryService.toHostDetail(accommodation, false),
+				business);
+	}
+
+	private static void assertAdmin(AuthenticatedUser user) {
+		boolean isAdmin = user.role() == UserRole.ADMIN;
+		if (!isAdmin) {
+			throw new BusinessException(AccommodationErrorCode.ADMIN_ONLY);
+		}
 	}
 }

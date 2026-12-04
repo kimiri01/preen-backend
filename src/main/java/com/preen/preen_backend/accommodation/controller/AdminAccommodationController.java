@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
+import com.preen.preen_backend.accommodation.dto.AdminAccommodationDetailResponse;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.ListingStatusResponse;
 import com.preen.preen_backend.accommodation.service.AdminAccommodationQueryService;
@@ -36,6 +37,14 @@ public class AdminAccommodationController {
 			@RequestParam(name = "page", defaultValue = "0") int page,
 			@RequestParam(name = "size", defaultValue = "20") int size) {
 		return ApiResponse.ok(adminAccommodationQueryService.getAccommodations(user, status, page, size));
+	}
+
+	/** GET /api/admin/accommodations/{id} : 검수용 숙소 상세 (사업자 정보 포함) */
+	@GetMapping("/{id:\\d+}")
+	public ApiResponse<AdminAccommodationDetailResponse> getDetail(
+			@AuthenticationPrincipal AuthenticatedUser user,
+			@PathVariable("id") Long id) {
+		return ApiResponse.ok(adminAccommodationQueryService.getDetail(user, id));
 	}
 
 	@PostMapping("/{id}/approve")

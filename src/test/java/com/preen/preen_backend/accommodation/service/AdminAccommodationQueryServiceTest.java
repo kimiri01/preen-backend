@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -32,12 +33,15 @@ import com.preen.preen_backend.accommodation.domain.AccommodationCategory;
 import com.preen.preen_backend.accommodation.domain.RefundPolicy;
 import com.preen.preen_backend.accommodation.domain.Region;
 import com.preen.preen_backend.accommodation.domain.Room;
+import com.preen.preen_backend.accommodation.dto.AdminAccommodationDetailResponse;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationSummaryResponse;
+import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.HostAccommodationDetail;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.CategoryRepository;
 import com.preen.preen_backend.accommodation.repository.HostAccountRepository;
 import com.preen.preen_backend.accommodation.repository.HostAccountRepository.BusinessNameView;
+import com.preen.preen_backend.accommodation.repository.HostAccountRepository.BusinessView;
 import com.preen.preen_backend.accommodation.repository.RefundPolicyRepository;
 import com.preen.preen_backend.accommodation.repository.RegionRepository;
 import com.preen.preen_backend.accommodation.repository.RoomRepository;
@@ -58,13 +62,15 @@ class AdminAccommodationQueryServiceTest {
 	private final CategoryRepository categoryRepository = mock(CategoryRepository.class);
 	private final RoomRepository roomRepository = mock(RoomRepository.class);
 	private final RefundPolicyRepository refundPolicyRepository = mock(RefundPolicyRepository.class);
+	private final AccommodationQueryService accommodationQueryService = mock(AccommodationQueryService.class);
 
 	private AdminAccommodationQueryService service;
 
 	@BeforeEach
 	void setUp() {
 		service = new AdminAccommodationQueryService(accommodationRepository, hostAccountRepository,
-				regionRepository, categoryRepository, roomRepository, refundPolicyRepository);
+				regionRepository, categoryRepository, roomRepository, refundPolicyRepository,
+				accommodationQueryService);
 	}
 
 	@Test
@@ -125,6 +131,51 @@ class AdminAccommodationQueryServiceTest {
 		assertEquals(0, pageable.getValue().getPageNumber());
 		assertEquals(50, pageable.getValue().getPageSize());
 		verifyNoInteractions(hostAccountRepository);
+	}
+
+	@Test
+	@DisplayName("상세는 호스트 상세와 같은 내용에 사업자명·사업자등록번호를 더해 반환한다")
+	void returnsDetailWithBusiness() {
+		Accommodation accommodation = accommodation(10L, 100L);
+		when(accommodationRepository.findById(10L)).thenReturn(Optional.of(accommodation));
+		when(accommodationQueryService.toHostDetail(accommodation, false)).thenReturn(new HostAccommodationDetail(
+				10L, "숙소10", null, "주소", 1L, "서울", 2L, "호텔", null, null, LocalTime.of(15, 0),
+				LocalTime.of(11, 0), ListingStatus.PENDING, List.of(), List.of(), List.of(), null));
+		when(hostAccountRepository.findBusiness(100L)).thenReturn(Optional.of(business("프린 사업자", "1234567890")));
+
+		AdminAccommodationDetailResponse detail = service.getDetail(ADMIN, 10L);
+
+		assertEquals(10L, detail.id());
+		assertEquals("서울", detail.regionName());
+		assertEquals(ListingStatus.PENDING, detail.listingStatus());
+		assertEquals("프린 사업자", detail.business().businessName());
+		assertEquals("1234567890", detail.business().businessRegistrationNo());
+	}
+
+	@Test
+	@DisplayName("상세: 없는 숙소면 ACCOMMODATION_NOT_FOUND, ADMIN이 아니면 ADMIN_ONLY")
+	void detailErrors() {
+		when(accommodationRepository.findById(99L)).thenReturn(Optional.empty());
+
+		BusinessException notFound = assertThrows(BusinessException.class, () -> service.getDetail(ADMIN, 99L));
+		BusinessException forbidden = assertThrows(BusinessException.class, () -> service.getDetail(HOST, 99L));
+
+		assertEquals(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND, notFound.getErrorCode());
+		assertEquals(AccommodationErrorCode.ADMIN_ONLY, forbidden.getErrorCode());
+	}
+
+	private static BusinessView business(String name, String registrationNo) {
+		return new BusinessView() {
+			@Override
+			public String getBusinessName() {
+				return name;
+			}
+
+			@Override
+			public String getBusinessRegistrationNo() {
+				return registrationNo;
+			}
+		};
 	}
 
 	private static Accommodation accommodation(Long id, Long hostBusinessId) {
