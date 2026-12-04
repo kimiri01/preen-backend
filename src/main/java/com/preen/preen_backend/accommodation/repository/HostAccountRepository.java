@@ -1,5 +1,7 @@
 package com.preen.preen_backend.accommodation.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -37,4 +39,18 @@ public interface HostAccountRepository extends JpaRepository<Accommodation, Long
 			WHERE a.id = :accommodationId AND hb.host_user_id = :userId
 			""", nativeQuery = true)
 	long countOwnedBy(@Param("accommodationId") Long accommodationId, @Param("userId") Long userId);
+
+	/** 사업자 ID 목록의 사업자명 (관리자 숙소 목록용) */
+	@Query(value = """
+			SELECT hb.id AS id, hb.business_name AS businessName FROM host_businesses hb
+			WHERE hb.id IN (:hostBusinessIds)
+			""", nativeQuery = true)
+	List<BusinessNameView> findBusinessNames(@Param("hostBusinessIds") Collection<Long> hostBusinessIds);
+
+	/** 사업자 ID와 사업자명 */
+	interface BusinessNameView {
+		Long getId();
+
+		String getBusinessName();
+	}
 }

@@ -17,11 +17,14 @@ import java.time.LocalTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Accommodation {
 
-    /** DRAFT: 작성 중, LISTED: 공개 조회에 노출, HIDDEN: 숨김 */
+    /** DRAFT: 작성 중, PENDING: 관리자 검수 대기, LISTED: 공개 조회에 노출, HIDDEN: 숨김, REJECTED: 반려, SUSPENDED: 정지 */
     public enum ListingStatus {
         DRAFT,
+        PENDING,
         LISTED,
-        HIDDEN
+        HIDDEN,
+        REJECTED,
+        SUSPENDED
     }
 
     @Id

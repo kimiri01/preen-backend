@@ -44,4 +44,7 @@ public interface AccommodationRepository extends JpaRepository<Accommodation, Lo
 			@Param("nights") long nights,
 			Pageable pageable);
 
+	/** 판매 상태별 숙소 목록 (관리자 검수용) */
+	Page<Accommodation> findByListingStatus(ListingStatus listingStatus, Pageable pageable);
+
 }

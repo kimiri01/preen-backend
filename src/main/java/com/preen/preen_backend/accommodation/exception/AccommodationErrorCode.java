@@ -29,6 +29,8 @@ public enum AccommodationErrorCode implements ErrorCode {
     INVALID_DATE_RANGE(HttpStatus.BAD_REQUEST, "checkOut은 checkIn보다 뒤여야 합니다."),
     // 호스트 숙소 등록 권한
     HOST_ONLY(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
+    // 관리자 숙소 관리 권한
+    ADMIN_ONLY(HttpStatus.FORBIDDEN, "관리자만 사용할 수 있습니다."),
     HOST_BUSINESS_NOT_APPROVED(HttpStatus.FORBIDDEN, "승인된 사업자 정보가 없습니다. 사업자 등록 승인 후 숙소를 등록할 수 있습니다.");
 
 
