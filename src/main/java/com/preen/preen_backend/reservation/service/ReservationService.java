@@ -2,6 +2,7 @@ package com.preen.preen_backend.reservation.service;
 
 
 import com.preen.preen_backend.accommodation.dto.RefundPolicyResponse;
+import com.preen.preen_backend.accommodation.dto.RefundRule;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.inventory.service.InventoryService;
@@ -43,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.preen.preen_backend.reservation.service.RefundCalculator.RefundAmount;
 import com.preen.preen_backend.reservation.service.TempUserService.UserMeResponse;
 
 
@@ -65,6 +67,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
         private final AccommodationQueryService accommodationQueryService;
         private final InventoryService inventoryService;
         private final RefundInfoProvider refundInfoProvider;
+        private final PaymentRefunder paymentRefunder;
         private final PaymentQueryService paymentQueryService;
         private final ApplicationEventPublisher eventPublisher;
         private final TransactionTemplate transactionTemplate;
@@ -154,6 +157,40 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             return toResponse(reservation);
         }
 
+        // ---------- 취소 ----------
+
+        /**
+         * 본인 예약을 취소한다. 한 트랜잭션으로 상태 변경, 재고 해제, 이력 저장, 환불을 한다.
+         * 결제된(CONFIRMED) 예약이면 예약 때 저장한 환불정책으로 환불액을 계산해 토스 결제를 취소한다.
+         * 토스 취소가 실패하면 전체가 롤백되어 예약은 그대로 남는다.
+         */
+        @Transactional
+        public ReservationResponse cancel(Long userId, Long reservationId, CancelRequest request) {
+            LocalDateTime now = LocalDateTime.now();
+            Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
+                    .filter(r -> r.getUserId().equals(userId))
+                    .orElseThrow(() -> new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND));
+            if (!reservation.isCancellable(now.toLocalDate())) {
+                throw new BusinessException(ReservationErrorCode.NOT_CANCELLABLE);
+            }
+
+            Status previous = reservation.getStatus();
+            boolean hasReason = request != null && request.reason() != null && !request.reason().isBlank();
+            String reason = hasReason ? request.reason().trim() : "사용자 취소";
+
+            reservation.cancel(now);
+            inventoryService.release(reservationId);
+            recordHistory(reservationId, userId, previous, Status.CANCELLED, reason, now);
+
+            boolean wasPaid = previous == Status.CONFIRMED;
+            if (wasPaid) {
+                RefundAmount amount = RefundCalculator.calculate(readRefundRules(reservation),
+                        reservation.getTotalPrice(), now.toLocalDate(), reservation.getCheckIn());
+                paymentRefunder.refund(reservationId, amount.refundAmount(), amount.penaltyAmount(), reason);
+            }
+            return toResponse(reservation);
+        }
+
 //--------------------만료
 
         /**
@@ -215,6 +252,15 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
                 return objectMapper.writeValueAsString(value);
             } catch (JacksonException e) {
                 throw new IllegalStateException(e);
+            }
+        }
+
+        /** 예약 때 저장한 환불정책 스냅샷(RefundPolicyResponse JSON)에서 규칙을 읽는다. */
+        private List<RefundRule> readRefundRules(Reservation reservation) {
+            try {
+                return objectMapper.readValue(reservation.getRefundPolicySnapshot(), RefundPolicyResponse.class).rules();
+            } catch (JacksonException e) {
+                throw new IllegalStateException("환불정책 스냅샷을 읽을 수 없습니다. reservationId=" + reservation.getId(), e);
             }
         }
 
