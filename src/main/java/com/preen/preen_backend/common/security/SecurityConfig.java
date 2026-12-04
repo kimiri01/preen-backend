@@ -74,6 +74,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, publicPostPaths).permitAll()
                         // 호스트 전용 API: JWT의 role이 HOST인 회원만 허용
                         .requestMatchers("/api/host/**").hasRole("HOST")
+                        // 이미지 업로드: 지금은 숙소·객실 사진만 올리므로 HOST만 허용
+                        .requestMatchers(HttpMethod.POST, "/api/images").hasRole("HOST")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(config -> config
