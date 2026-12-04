@@ -47,13 +47,11 @@ public class ReviewReservationRepository {
         }
 
         /**
-         * 숙소 이용을 마쳤는지. 아직 예약을 COMPLETED로 바꾸는 작업이 없어서
-         * 결제 완료(CONFIRMED)이고 체크아웃 날짜가 되었으면 이용을 마친 것으로 본다.
+         * 숙소 이용을 마쳤는지. 체크아웃 시각이 지나면 ReservationCompletionScheduler가
+         * 예약을 이용 완료(COMPLETED)로 바꾸므로, COMPLETED인 예약만 이용을 마친 것으로 본다.
          */
-        public boolean isStayCompleted(LocalDate today) {
-            boolean isCompleted = "COMPLETED".equals(status);
-            boolean isCheckedOut = "CONFIRMED".equals(status) && !checkOut.isAfter(today);
-            return isCompleted || isCheckedOut;
+        public boolean isStayCompleted() {
+            return "COMPLETED".equals(status);
         }
     }
 }

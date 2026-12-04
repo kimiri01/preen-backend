@@ -17,10 +17,7 @@ import com.preen.preen_backend.review.exception.ReviewErrorCode;
 import com.preen.preen_backend.review.repository.ReviewRepository;
 import com.preen.preen_backend.review.repository.ReviewReservationRepository;
 import com.preen.preen_backend.review.repository.ReviewReservationRepository.ReviewTarget;
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,14 +28,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 class ReviewCommandServiceTest {
 
     private static final String RESERVATION_NO = "R261201-K7M2Q9XWPB4T";
-    // 한국 시간 2026-12-03 12:00
-    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-03T03:00:00Z"), ZoneOffset.UTC);
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 3);
     private static final ReviewCreateRequest REQUEST = new ReviewCreateRequest(5, " 4uLU6hMCjMI75M1A2tKUQC ");
 
     private final ReviewRepository reviews = mock(ReviewRepository.class);
     private final ReviewReservationRepository reviewReservations = mock(ReviewReservationRepository.class);
-    private final ReviewCommandService service = new ReviewCommandService(reviews, reviewReservations, CLOCK);
+    private final ReviewCommandService service = new ReviewCommandService(reviews, reviewReservations);
 
     private void givenReservation(long ownerId, String status, LocalDate checkOut) {
         when(reviewReservations.findByReservationNo(RESERVATION_NO))
@@ -66,13 +61,15 @@ class ReviewCommandServiceTest {
     }
 
     @Test
-    @DisplayName("결제 완료(CONFIRMED) 예약은 체크아웃 날(한국 시간)부터 리뷰를 쓸 수 있다")
-    void createReviewOnCheckOutDay() {
+    @DisplayName("체크아웃 날이어도 아직 이용 완료로 바뀌지 않은 결제 완료(CONFIRMED) 예약은 REVIEW_NOT_ALLOWED")
+    void rejectConfirmedReservationOnCheckOutDay() {
         givenReservation(1L, "CONFIRMED", TODAY);
 
-        service.createReview(1L, RESERVATION_NO, REQUEST);
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.createReview(1L, RESERVATION_NO, REQUEST));
 
-        verify(reviews).saveAndFlush(any(Review.class));
+        assertEquals(ReviewErrorCode.REVIEW_NOT_ALLOWED, error.getErrorCode());
+        verify(reviews, never()).saveAndFlush(any());
     }
 
     @Test

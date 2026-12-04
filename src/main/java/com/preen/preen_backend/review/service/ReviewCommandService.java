@@ -8,9 +8,6 @@ import com.preen.preen_backend.review.exception.ReviewErrorCode;
 import com.preen.preen_backend.review.repository.ReviewRepository;
 import com.preen.preen_backend.review.repository.ReviewReservationRepository;
 import com.preen.preen_backend.review.repository.ReviewReservationRepository.ReviewTarget;
-import java.time.Clock;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -20,11 +17,8 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class ReviewCommandService {
 
-    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
-
     private final ReviewRepository reviews;
     private final ReviewReservationRepository reviewReservations;
-    private final Clock clock;
 
     /**
      * 이용을 마친 내 예약에 리뷰를 남긴다. 예약 1건당 리뷰 1개.
@@ -37,8 +31,7 @@ public class ReviewCommandService {
                 .filter(reservation -> reservation.isOwnedBy(userId))
                 .orElseThrow(() -> new BusinessException(ReviewErrorCode.RESERVATION_NOT_FOUND));
 
-        LocalDate today = LocalDate.now(clock.withZone(KST));
-        if (!target.isStayCompleted(today)) {
+        if (!target.isStayCompleted()) {
             throw new BusinessException(ReviewErrorCode.REVIEW_NOT_ALLOWED);
         }
         boolean alreadyReviewed = reviews.existsByReservationId(target.reservationId());
