@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -55,4 +56,18 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
                                     @Param("from") LocalDate from,
                                     @Param("to") LocalDate to,
                                     Pageable pageable);
+
+    /**
+     * 숙소 체크아웃 시각이 지난 예약 ID. 체크아웃 날짜가 오늘이면 숙소의 체크아웃 시각(check_out_time)까지 비교한다.
+     * today·nowTime은 한국 시간이다. 숙소 Entity와는 ID로만 이어 붙인다 (객실 → 숙소).
+     */
+    @Query("""
+            select r.id from Reservation r, Room rm, Accommodation a
+            where rm.id = r.roomId and a.id = rm.accommodationId
+              and r.status = :status
+              and (r.checkOut < :today or (r.checkOut = :today and a.checkOutTime <= :nowTime))
+            order by r.id""")
+    List<Long> findIdsByStatusAndCheckOutTimePassed(@Param("status") Reservation.Status status,
+                                                    @Param("today") LocalDate today,
+                                                    @Param("nowTime") LocalTime nowTime);
 }
