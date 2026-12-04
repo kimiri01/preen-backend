@@ -2,26 +2,31 @@ package com.preen.preen_backend.accommodation.controller;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationSummaryResponse;
+import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.ListingStatusResponse;
 import com.preen.preen_backend.accommodation.service.AdminAccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.AdminAccommodationService;
 import com.preen.preen_backend.common.response.ApiResponse;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.common.security.AuthenticatedUser;
 
 import lombok.RequiredArgsConstructor;
 
-/** 관리자 숙소 관리 API. ADMIN이 아니면 Service에서 ADMIN_ONLY(403)를 던진다. */
+/** 관리자 숙소 관리 API. /api/admin/** 는 SecurityConfig에서 ADMIN만 허용한다. */
 @RestController
 @RequestMapping("/api/admin/accommodations")
 @RequiredArgsConstructor
 public class AdminAccommodationController {
 
 	private final AdminAccommodationQueryService adminAccommodationQueryService;
+	private final AdminAccommodationService adminAccommodationService;
 
 	/** GET /api/admin/accommodations : 판매 상태별(기본 PENDING) 숙소 목록 */
 	@GetMapping
@@ -31,5 +36,25 @@ public class AdminAccommodationController {
 			@RequestParam(name = "page", defaultValue = "0") int page,
 			@RequestParam(name = "size", defaultValue = "20") int size) {
 		return ApiResponse.ok(adminAccommodationQueryService.getAccommodations(user, status, page, size));
+	}
+
+	@PostMapping("/{id}/approve")
+	public ApiResponse<ListingStatusResponse> approve(@PathVariable Long id) {
+		return ApiResponse.ok(adminAccommodationService.approve(id));
+	}
+
+	@PostMapping("/{id}/reject")
+	public ApiResponse<ListingStatusResponse> reject(@PathVariable Long id) {
+		return ApiResponse.ok(adminAccommodationService.reject(id));
+	}
+
+	@PostMapping("/{id}/suspend")
+	public ApiResponse<ListingStatusResponse> suspend(@PathVariable Long id) {
+		return ApiResponse.ok(adminAccommodationService.suspend(id));
+	}
+
+	@PostMapping("/{id}/unsuspend")
+	public ApiResponse<ListingStatusResponse> unsuspend(@PathVariable Long id) {
+		return ApiResponse.ok(adminAccommodationService.unsuspend(id));
 	}
 }

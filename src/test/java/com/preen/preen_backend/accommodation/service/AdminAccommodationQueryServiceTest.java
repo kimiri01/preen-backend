@@ -130,7 +130,7 @@ class AdminAccommodationQueryServiceTest {
 	private static Accommodation accommodation(Long id, Long hostBusinessId) {
 		Accommodation accommodation = Accommodation.create(hostBusinessId, 1L, 2L, "숙소" + id, null, "주소", null, null,
 				LocalTime.of(15, 0), LocalTime.of(11, 0), LocalDateTime.of(2026, 12, 1, 0, 0));
-		accommodation.changeListingStatus(ListingStatus.PENDING);
+		ReflectionTestUtils.setField(accommodation, "listingStatus", ListingStatus.PENDING);
 		return withId(accommodation, id);
 	}
 
