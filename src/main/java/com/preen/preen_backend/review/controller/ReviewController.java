@@ -5,6 +5,7 @@ import com.preen.preen_backend.common.security.AuthenticatedUser;
 import com.preen.preen_backend.review.dto.ReviewCreateRequest;
 import com.preen.preen_backend.review.dto.ReviewListResponse;
 import com.preen.preen_backend.review.dto.ReviewResponse;
+import com.preen.preen_backend.review.service.MyReviewQueryService;
 import com.preen.preen_backend.review.service.ReviewCommandService;
 import com.preen.preen_backend.review.service.ReviewQueryService;
 import jakarta.validation.Valid;
@@ -29,6 +30,7 @@ public class ReviewController {
 
     private final ReviewCommandService reviewCommandService;
     private final ReviewQueryService reviewQueryService;
+    private final MyReviewQueryService myReviewQueryService;
 
     /** 이용을 마친 내 예약에 음악 리뷰 작성 (예약당 1개) */
     @PostMapping("/api/reservations/{reservationNo}/review")
@@ -38,6 +40,14 @@ public class ReviewController {
             @PathVariable("reservationNo") String reservationNo,
             @Valid @RequestBody ReviewCreateRequest request) {
         return ApiResponse.ok(reviewCommandService.createReview(authUser.userId(), reservationNo, request));
+    }
+
+    /** 내 예약에 남긴 리뷰. 아직 남기지 않았으면 data가 null이다. */
+    @GetMapping("/api/reservations/{reservationNo}/review")
+    public ApiResponse<ReviewResponse> getMyReview(
+            @AuthenticationPrincipal AuthenticatedUser authUser,
+            @PathVariable("reservationNo") String reservationNo) {
+        return ApiResponse.ok(myReviewQueryService.getMyReview(authUser.userId(), reservationNo));
     }
 
     /** 숙소 리뷰 목록 (평균 별점, 리뷰 수, 최신순 페이지) */

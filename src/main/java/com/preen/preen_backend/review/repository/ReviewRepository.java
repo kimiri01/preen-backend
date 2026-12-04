@@ -2,6 +2,7 @@ package com.preen.preen_backend.review.repository;
 
 import com.preen.preen_backend.review.entity.Review;
 import com.preen.preen_backend.review.entity.Review.ReviewStatus;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,6 +13,9 @@ import org.springframework.data.repository.query.Param;
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     boolean existsByReservationId(Long reservationId);
+
+    /** 예약에 남긴 리뷰 (예약당 최대 1개, uk_reviews_reservation) */
+    Optional<Review> findByReservationId(Long reservationId);
 
     /** 숙소의 리뷰 한 페이지 (정렬은 Pageable로 받는다) */
     Page<Review> findByAccommodationIdAndStatus(Long accommodationId, ReviewStatus status, Pageable pageable);
