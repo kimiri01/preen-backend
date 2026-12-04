@@ -1,13 +1,17 @@
 package com.preen.preen_backend.review.repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * 리뷰를 쓸 예약을 예약번호로 찾는다. 숙소 ID는 객실(rooms)에서 가져온다.
+ * 리뷰에 필요한 예약 정보를 읽는다. 리뷰를 쓸 예약을 예약번호로 찾고(숙소 ID는 객실(rooms)에서 가져온다),
+ * 리뷰 목록에 보여 줄 체크아웃 날짜를 읽는다.
  * 예약·숙소 기능의 Entity에 의존하지 않도록 필요한 값만 SQL로 읽는다 (payment의 PaymentReservationRepository와 같은 방식).
  */
 @Repository
@@ -32,6 +36,20 @@ public class ReviewReservationRepository {
                         row.getObject("check_out", LocalDate.class),
                         row.getLong("accommodation_id")))
                 .optional();
+    }
+
+    /** 예약 ID별 체크아웃 날짜. 숙소 리뷰 목록에 "이용 완료" 날짜로 보여 준다. */
+    public Map<Long, LocalDate> findCheckOutsByIds(Collection<Long> reservationIds) {
+        if (reservationIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, LocalDate> checkOuts = new HashMap<>();
+        jdbcClient.sql("SELECT id, check_out FROM reservations WHERE id IN (:ids)")
+                .param("ids", reservationIds)
+                .query(row -> {
+                    checkOuts.put(row.getLong("id"), row.getObject("check_out", LocalDate.class));
+                });
+        return checkOuts;
     }
 
     /** 리뷰를 쓸 예약의 정보 */

@@ -5,6 +5,7 @@ import com.preen.preen_backend.common.security.AuthenticatedUser;
 import com.preen.preen_backend.review.dto.ReviewCreateRequest;
 import com.preen.preen_backend.review.dto.ReviewListResponse;
 import com.preen.preen_backend.review.dto.ReviewResponse;
+import com.preen.preen_backend.review.dto.ReviewSort;
 import com.preen.preen_backend.review.service.MyReviewQueryService;
 import com.preen.preen_backend.review.service.ReviewCommandService;
 import com.preen.preen_backend.review.service.ReviewQueryService;
@@ -50,12 +51,17 @@ public class ReviewController {
         return ApiResponse.ok(myReviewQueryService.getMyReview(authUser.userId(), reservationNo));
     }
 
-    /** 숙소 리뷰 목록 (평균 별점, 리뷰 수, 최신순 페이지) */
+    /**
+     * 숙소 리뷰 목록 (평균 별점, 리뷰 수, 리뷰 한 페이지).
+     * rating(1~5)을 주면 그 별점 리뷰만, sort는 LATEST(기본)·RATING_DESC·RATING_ASC.
+     */
     @GetMapping("/api/accommodations/{accommodationId:\\d+}/reviews")
     public ApiResponse<ReviewListResponse> getAccommodationReviews(
             @PathVariable("accommodationId") Long accommodationId,
             @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "10") int size) {
-        return ApiResponse.ok(reviewQueryService.getAccommodationReviews(accommodationId, page, size));
+            @RequestParam(name = "size", defaultValue = "10") int size,
+            @RequestParam(name = "rating", required = false) Integer rating,
+            @RequestParam(name = "sort", defaultValue = "LATEST") ReviewSort sort) {
+        return ApiResponse.ok(reviewQueryService.getAccommodationReviews(accommodationId, page, size, rating, sort));
     }
 }
