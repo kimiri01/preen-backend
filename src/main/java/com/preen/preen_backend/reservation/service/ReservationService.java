@@ -46,7 +46,8 @@ import java.util.List;
 import java.util.Map;
 
 import com.preen.preen_backend.reservation.service.RefundCalculator.RefundAmount;
-import com.preen.preen_backend.reservation.service.TempUserService.UserMeResponse;
+import com.preen.preen_backend.auth.service.UserProfileQueryService;
+import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
 
 
 
@@ -67,7 +68,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
         private final ReservationRepository reservationRepository;
         private final ReservationPriceItemRepository priceItemRepository;
         private final ReservationStatusHistoryRepository historyRepository;
-        private final TempUserService userService;  //이후 실제 UserSerice생성된다면 변경되어야 함.
+        private final UserProfileQueryService userProfileQueryService;
         private final AccommodationQueryService accommodationQueryService;
         private final InventoryService inventoryService;
         private final RefundInfoProvider refundInfoProvider;
@@ -81,6 +82,11 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
 
         // ---------- 생성 ----------
 
+        /** 만 19세 이상인지 확인한다. 생년월일이 없으면 성인으로 보지 않는다. */
+        static boolean isAdult(LocalDate birthDate, LocalDate today) {
+            return birthDate != null && !birthDate.plusYears(19).isAfter(today);
+        }
+
         /**
          * 예약 생성. 한 트랜잭션으로 예약 저장(PENDING), 재고 선점, 요금 항목 저장을 한다.
          * 재고 선점이 하루라도 실패하면 전체가 롤백된다.
@@ -92,7 +98,9 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             if (!request.checkOut().isAfter(request.checkIn()) || request.checkIn().isBefore(today)) {
                 throw new BusinessException(ReservationErrorCode.INVALID_DATES);
             }
-            if (!userService.isAdult(userId)) {
+            UserProfile me = userProfileQueryService.findProfile(userId)
+                    .orElseThrow(() -> new BusinessException(ReservationErrorCode.ADULT_ONLY));
+            if (!isAdult(me.birthDate(), today)) {
                 throw new BusinessException(ReservationErrorCode.ADULT_ONLY);
             }
             RoomInfo room = accommodationQueryService.getRoomInfo(request.roomId());
@@ -108,7 +116,6 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             RefundPolicyResponse policy = accommodationQueryService.getActiveRefundPolicy(room.accommodationId())
                     .orElseThrow(() -> new BusinessException(ReservationErrorCode.ROOM_NOT_AVAILABLE));
 
-            UserMeResponse me = userService.getMe(userId);
             String guestName = request.guestName() != null ? request.guestName().trim() : me.name();
             String guestPhone = request.guestPhone() != null ? request.guestPhone() : me.phone();
             LocalDateTime holdExpiresAt = now.plus(properties.holdDuration());
