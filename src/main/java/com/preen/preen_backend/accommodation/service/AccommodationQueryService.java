@@ -8,16 +8,24 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Set;
 import com.preen.preen_backend.accommodation.domain.*;
 import com.preen.preen_backend.accommodation.dto.*;
+import com.preen.preen_backend.accommodation.dto.RefundDtos.*;
+import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.accommodation.repository.*;
+import com.preen.preen_backend.common.exception.BusinessException;
+import com.preen.preen_backend.host.service.HostService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
 import com.preen.preen_backend.accommodation.domain.AccommodationCategory;
@@ -34,7 +42,7 @@ import com.preen.preen_backend.accommodation.repository.CategoryRepository;
 import com.preen.preen_backend.accommodation.repository.RegionRepository;
 import com.preen.preen_backend.accommodation.repository.RoomPriceRepository;
 import com.preen.preen_backend.common.response.PageResponse;
-
+import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.*;
 import lombok.RequiredArgsConstructor;
 
 /** 카테고리·지역·숙소 "조회" 전용 서비스 */
@@ -54,10 +62,14 @@ public class AccommodationQueryService {
 	private final RegionRepository regionRepository;
 	private final AccommodationRepository accommodationRepository;
 	private final AccommodationImageRepository accommodationImageRepository;
+	private final AccommodationAmenityRepository accommodationAmenityRepository;
 	private final RoomRepository roomRepository;
+	private final RoomImageRepository roomImageRepository;
+	private final AmenityRepository amenityRepository;
 	private final RefundPolicyRepository refundPolicyRepository;
 	private final RefundPolicyRuleRepository refundPolicyRuleRepository;
 	private final RoomPriceRepository roomPriceRepository;
+	private final HostService hostService;
 	private final HostAccountRepository hostAccountRepository;
 
 	public List<CategoryResponse> getCategories() {
@@ -72,7 +84,12 @@ public class AccommodationQueryService {
 				.toList();
 	}
 
-	/** 조건에 맞는 공개 숙소를 최근 등록순으로 조회합니다. */
+	/**
+	 * 공개(LISTED) 숙소를 최근 등록순으로 조회합니다.
+	 * keyword, categoryId, regionId, guestCount는 없으면(null) 해당 조건을 적용하지 않습니다.
+	 * keyword는 숙소명에 그 글자가 들어 있는 숙소만 찾습니다. (대소문자 구분 없음, 공백뿐이면 조건 없음)
+	 * guestCount는 최대 인원이 그 이상인 판매 중 객실이 있는 숙소만 찾습니다.
+	 */
 	public PageResponse<AccommodationSummaryResponse> getAccommodations(String keyword, Long categoryId,
 																		Long regionId, Integer guestCount, LocalDate checkIn, LocalDate checkOut, int page, int size) {
 		if (keyword != null && keyword.length() > MAX_KEYWORD_LENGTH) {
@@ -81,6 +98,7 @@ public class AccommodationQueryService {
 		if (guestCount != null && guestCount < 1) {
 			throw new BusinessException(AccommodationErrorCode.INVALID_GUEST_COUNT);
 		}
+		// 잘못된 값이 와도 에러 대신 허용 범위로 보정합니다. (page 0 이상, size 1~50)
 		int safePage = Math.max(page, 0);
 		int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
 		Pageable pageable = PageRequest.of(safePage, safeSize,
@@ -110,7 +128,10 @@ public class AccommodationQueryService {
 				result.hasNext());
 	}
 
-	/** 검색어를 숙소명 LIKE 패턴으로 바꿉니다. */
+	/**
+	 * 검색어를 "포함" LIKE 패턴으로 바꿉니다. 비어 있으면 null(조건 없음)입니다.
+	 * 검색어 안의 %, _는 글자 그대로 찾도록 '!'로 이스케이프합니다.
+	 */
 	private static String toNamePattern(String keyword) {
 		if (keyword == null || keyword.isBlank()) {
 			return null;
@@ -119,7 +140,10 @@ public class AccommodationQueryService {
 		return "%" + escaped + "%";
 	}
 
-	/** 숙소 목록에 카테고리명·지역명·대표 사진·최저 요금을 붙입니다. */
+	/**
+	 * 숙소 목록에 카테고리명·지역명·대표 사진을 붙입니다.
+	 * 연관관계가 없으므로 id 묶음으로 한 번씩만 조회합니다. (N+1 방지)
+	 */
 	List<AccommodationSummaryResponse> toSummaries(List<Accommodation> accommodations) {
 		if (accommodations.isEmpty()) {
 			return List.of();
@@ -133,6 +157,7 @@ public class AccommodationQueryService {
 				.findAllByAccommodationIdInOrderBySortOrderAsc(ids).stream()
 				.collect(Collectors.toMap(AccommodationImage::getAccommodationId, AccommodationImage::getImageUrl,
 						(first, later) -> first));
+		// [kny] 카드의 "최저 1박 요금" = 판매 중(ACTIVE) 객실의 기본가 중 가장 낮은 값 (STAY-001)
 		Map<Long, Integer> minPrices = roomPriceRepository.findMinNightlyPrices(ids).stream()
 				.collect(Collectors.toMap(RoomPriceRepository.MinPrice::getAccommodationId,
 						price -> price.getMinNightlyPrice().intValue()));
@@ -149,6 +174,98 @@ public class AccommodationQueryService {
 				minPrices.get(a.getId()));
 		return accommodations.stream().map(mapper).toList();
 	}
+
+
+	/** 호스트의 내 숙소 목록. 공개 상태와 관계없이 모두, 최근 등록순. */
+
+	public List<HostAccommodationSummary> getHostSummaries(Long hostBusinessId) {
+		List<Accommodation> accommodations =
+				accommodationRepository.findByHostBusinessIdOrderByIdDesc(hostBusinessId);
+		if (accommodations.isEmpty()) {
+			return List.of();
+		}
+
+		List<Long> ids = accommodations.stream().map(Accommodation::getId).toList();
+		Map<Long, AccommodationSummaryResponse> summaries = toSummaries(accommodations).stream()
+				.collect(Collectors.toMap(AccommodationSummaryResponse::id, Function.identity()));
+		Map<Long, List<Room>> roomsByAccommodation = roomRepository.findByAccommodationIdIn(ids).stream()
+				.collect(Collectors.groupingBy(Room::getAccommodationId));
+		Set<Long> withPolicy = refundPolicyRepository.findByAccommodationIdInAndActiveTrue(ids).stream()
+				.map(RefundPolicy::getAccommodationId)
+				.collect(Collectors.toSet());
+
+		return accommodations.stream()
+				.map(a -> toHostSummary(
+						a,
+						summaries.get(a.getId()),
+						roomsByAccommodation.getOrDefault(a.getId(), List.of()),
+						withPolicy.contains(a.getId())))
+				.toList();
+	}
+
+	private HostAccommodationSummary toHostSummary(Accommodation a, AccommodationSummaryResponse r,
+												   List<Room> rooms, boolean hasPolicy) {
+		int activeRooms = (int) rooms.stream().filter(Room::isActive).count();
+		boolean publishable = activeRooms > 0 && hasPolicy;
+
+		return new HostAccommodationSummary(
+				a.getId(), a.getName(), a.getAddress(),
+				a.getRegionId(), r.regionName(),
+				a.getCategoryId(), r.categoryName(),
+				r.thumbnailUrl(), a.getListingStatus(),
+				rooms.size(), activeRooms, hasPolicy, publishable);
+	}
+
+
+
+	public HostAccommodationDetail toHostDetail(Accommodation accommodation, boolean activeRoomsOnly) {
+		Long id = accommodation.getId();
+		List<String> imageUrls = accommodationImageRepository.findByAccommodationIdOrderBySortOrderAsc(id)
+				.stream()
+				.map(AccommodationImage::getImageUrl)
+				.toList();
+
+		List<Long> amenityIds = accommodationAmenityRepository.findByAccommodationId(id)
+				.stream()
+				.map(AccommodationAmenity::getAmenityId).toList();
+		List<AmenityResponse> amenities = amenityRepository.findAllById(amenityIds)
+				.stream()
+				.sorted(Comparator.comparing(Amenity::getId))
+				.map(a -> new AmenityResponse(a.getId(), a.getName()))
+				.toList();
+		List<Room> rooms = roomRepository.findByAccommodationIdOrderByIdAsc(id)
+				.stream()
+				.filter(r -> !activeRoomsOnly || r.isActive() )
+				.toList();
+
+		Map<Long, List<String>> roomImages = rooms.isEmpty() ? Map.of()
+				: roomImageRepository.findByRoomIdInOrderBySortOrderAsc(
+						rooms.stream().map(Room::getId).toList())
+				.stream()
+				.collect(Collectors.groupingBy(RoomImage::getRoomId,
+						Collectors.mapping(RoomImage::getImageUrl, Collectors.toList())));
+		return new HostAccommodationDetail(
+
+				id, accommodation.getName(), accommodation.getDescription(), accommodation.getAddress(),
+				accommodation.getRegionId(),
+				regionRepository.findById(accommodation.getRegionId()).map(Region::getName).orElse(null),
+				accommodation.getCategoryId(),
+				categoryRepository.findById(accommodation.getCategoryId()).map(AccommodationCategory::getName)
+						.orElse(null),
+				accommodation.getLatitude(), accommodation.getLongitude(),
+				accommodation.getCheckInTime(), accommodation.getCheckOutTime(),
+				accommodation.getListingStatus(), imageUrls, amenities,
+				rooms.stream().map(r -> toRoomResponse(r, roomImages.getOrDefault(r.getId(), List.of()))).toList(),
+				getActiveRefundPolicy(id).orElse(null));
+
+	}
+
+
+	public RoomResponse toRoomResponse(Room room, List<String> imageUrls) {
+		return new RoomResponse(room.getId(), room.getName(), room.getCapacity(), room.getMaxCapacity(),
+				room.getExtraPersonFee(), room.getNightlyPrice(), room.getStatus(), imageUrls);
+	}
+
 
 
 
@@ -192,12 +309,35 @@ public class AccommodationQueryService {
 				.collect(Collectors.toMap(AccommodationImage::getAccommodationId, AccommodationImage::getImageUrl,(first,next)->first));
 	}
 
+	/** 공개(LISTED) 숙소의 판매 중(ACTIVE) 객실을 id 순으로 돌려준다. 없거나 공개되지 않은 숙소면 ACCOMMODATION_NOT_FOUND(상세 조회와 같은 404). */
+	public List<RoomInfo> getActiveRoomsOfListedAccommodation(Long accommodationId) {
+		Accommodation accommodation = accommodationRepository.findById(accommodationId)
+				.filter(Accommodation::isListed)
+				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND));
+		return roomRepository.findByAccommodationIdOrderByIdAsc(accommodationId).stream()
+				.filter(Room::isActive)
+				.map(room -> toRoomInfo(room, accommodation))
+				.toList();
+	}
+
+	/** 객실별 대표 사진 (sort_order 첫 번째). 사진이 없는 객실은 결과에 없다. */
+	public Map<Long, String> getRoomMainImageUrls(Collection<Long> roomIds) {
+		if (roomIds.isEmpty()) {
+			return Map.of();
+		}
+		return roomImageRepository.findByRoomIdInOrderBySortOrderAsc(roomIds).stream()
+				.collect(Collectors.toMap(RoomImage::getRoomId, RoomImage::getImageUrl, (first, next) -> first));
+	}
+
 
 
 	/** 이 회원이 숙소 주인(숙소 사업자의 호스트)인지 */
 	public boolean isOwnedBy(Long accommodationId, Long userId) {
-		return hostAccountRepository.countOwnedBy(accommodationId, userId) > 0;
+		return hostService.findBusinessIdOf(userId)
+				.map(businessId -> accommodationRepository.existsByIdAndHostBusinessId(accommodationId, businessId))
+				.orElse(false); // 사업자가 없는 일반 게스트 → 주인 아님
 	}
+
 
 	private RoomInfo toRoomInfo(Room room, Accommodation accommodation) {
 		return new RoomInfo(room.getId(), accommodation.getId(), accommodation.getName(), room.getName(),
@@ -221,4 +361,53 @@ public class AccommodationQueryService {
 				.toList();
 		return new RefundPolicyResponse(policy.getId(), policy.getVersion(), policy.getPolicyText(), rules);
 	}
+
+
+
+	/** 객실이 그 회원(호스트)의 것인지 검사한다. 아니면 예외. */
+	public void assertRoomOwner(Long roomId, Long userId) {
+		Room room = roomRepository.findById(roomId)
+				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.ROOM_NOT_FOUND));
+		assertAccommodationOwner(room.getAccommodationId(), userId);
+	}
+
+	public void assertAccommodationOwner(Long accommodationId, Long userId) {
+		Accommodation accommodation = accommodationRepository.findById(accommodationId)
+				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND));
+
+		Long myBusinessId = hostService.getBusinessOf(userId).businessId();
+		boolean isOwner = myBusinessId.equals(accommodation.getHostBusinessId());
+		if (!isOwner) {
+			throw new BusinessException(AccommodationErrorCode.NOT_OWNER);
+		}
+	}
+
+
+	/** 판매 중(ACTIVE)인 모든 객실. 재고 자동 생성 스케줄러가 쓴다. */
+	public List<RoomInfo> getAllActiveRooms() {
+		List<Room> rooms = roomRepository.findByStatus(Room.RoomStatus.ACTIVE);
+		Map<Long, Accommodation> accommodations = accommodationRepository
+				.findAllById(rooms.stream().map(Room::getAccommodationId).distinct().toList()).stream()
+				.collect(Collectors.toMap(Accommodation::getId, Function.identity()));
+		return rooms.stream()
+				.filter(r -> accommodations.containsKey(r.getAccommodationId()))
+				.map(r -> toRoomInfo(r, accommodations.get(r.getAccommodationId())))
+				.toList();
+	}
+
+	/**
+	 * 호스트의 객실 ID 목록. accommodationId를 주면 그 숙소의 객실만 돌려주고, 본인 숙소가 아니면 예외.
+	 */
+	public List<Long> getRoomIdsOfHost(Long userId, Long accommodationId) {
+		// accommodationId를 주면 그 숙소의 객실만 돌려준다.
+		if (accommodationId != null) {
+			assertAccommodationOwner(accommodationId, userId);
+			return roomRepository.findIdsByAccommodationId(accommodationId);
+		}
+
+		// accommodationId가 없으면 호스트의 전체 숙소의 객실을 돌려준다.
+		Long businessId = hostService.getBusinessOf(userId).businessId();
+		return roomRepository.findIdsByHostBusinessId(businessId);
+	}
+
 }

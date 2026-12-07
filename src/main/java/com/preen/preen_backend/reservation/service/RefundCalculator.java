@@ -1,6 +1,6 @@
 package com.preen.preen_backend.reservation.service;
 
-import com.preen.preen_backend.accommodation.dto.RefundRule;
+import com.preen.preen_backend.accommodation.dto.RefundDtos.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;

@@ -1,5 +1,7 @@
 package com.preen.preen_backend.accommodation.domain;
 
+import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
+import com.preen.preen_backend.common.exception.BusinessException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -10,6 +12,7 @@ import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 
 @Entity
 @Table(name = "accommodations")
@@ -17,11 +20,9 @@ import java.time.LocalTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Accommodation {
 
-    /** DRAFT: 작성 중, LISTED: 공개 조회에 노출, HIDDEN: 숨김 */
+    /** DRAFT: 작성 중, PENDING: 검수 대기, LISTED: 공개, HIDDEN: 숨김, REJECTED: 반려, SUSPENDED: 관리자 정지 */
     public enum ListingStatus {
-        DRAFT,
-        LISTED,
-        HIDDEN
+        DRAFT, PENDING, LISTED, HIDDEN, REJECTED, SUSPENDED
     }
 
     @Id
@@ -117,11 +118,26 @@ public class Accommodation {
         }
     }
 
-    public void changeListingStatus(ListingStatus listingStatus) {
-        this.listingStatus = listingStatus;
-    }
-
     public boolean isListed() {
         return listingStatus == ListingStatus.LISTED;
     }
+
+    // 호스트
+    public void requestReview() { transition(ListingStatus.PENDING, ListingStatus.DRAFT, ListingStatus.REJECTED); }
+    public void hide()          { transition(ListingStatus.HIDDEN, ListingStatus.LISTED); }
+    public void show()          { transition(ListingStatus.LISTED, ListingStatus.HIDDEN); }
+    // 관리자
+    public void approve()       { transition(ListingStatus.LISTED, ListingStatus.PENDING); }
+    public void reject()        { transition(ListingStatus.REJECTED, ListingStatus.PENDING); }
+    public void suspend()       { transition(ListingStatus.SUSPENDED, ListingStatus.LISTED, ListingStatus.HIDDEN); }
+    public void unsuspend()     { transition(ListingStatus.HIDDEN, ListingStatus.SUSPENDED); }
+
+    /** 지금 상태가 allowedFrom 중 하나일 때만 to로 바꾼다. */
+    private void transition(ListingStatus to, ListingStatus... allowedFrom) {
+        if (!List.of(allowedFrom).contains(listingStatus)) {
+            throw new BusinessException(AccommodationErrorCode.INVALID_LISTING_STATUS_TRANSITION);
+        }
+        this.listingStatus = to;
+    }
+
 }
