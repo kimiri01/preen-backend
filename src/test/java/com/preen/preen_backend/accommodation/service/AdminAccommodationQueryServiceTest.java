@@ -140,7 +140,7 @@ class AdminAccommodationQueryServiceTest {
 		when(accommodationRepository.findById(10L)).thenReturn(Optional.of(accommodation));
 		when(accommodationQueryService.toHostDetail(accommodation, false)).thenReturn(new HostAccommodationDetail(
 				10L, "숙소10", null, "주소", 1L, "서울", 2L, "호텔", null, null, LocalTime.of(15, 0),
-				LocalTime.of(11, 0), ListingStatus.PENDING, List.of(), List.of(), List.of(), null));
+				LocalTime.of(11, 0), ListingStatus.PENDING, null, List.of(), List.of(), List.of(), null));
 		when(hostAccountRepository.findBusiness(100L)).thenReturn(Optional.of(business("프린 사업자", "1234567890")));
 
 		AdminAccommodationDetailResponse detail = service.getDetail(ADMIN, 10L);

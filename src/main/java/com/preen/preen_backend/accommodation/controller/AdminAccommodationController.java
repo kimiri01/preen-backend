@@ -1,23 +1,26 @@
 package com.preen.preen_backend.accommodation.controller;
 
+import com.preen.preen_backend.accommodation.entity.Accommodation;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationDetailResponse;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.ListingStatusResponse;
+import com.preen.preen_backend.accommodation.dto.ListingStatusReasonRequest;
 import com.preen.preen_backend.accommodation.service.AdminAccommodationQueryService;
 import com.preen.preen_backend.accommodation.service.AdminAccommodationService;
 import com.preen.preen_backend.common.response.ApiResponse;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.common.security.AuthenticatedUser;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /** 관리자 숙소 관리 API. /api/admin/** 는 SecurityConfig에서 ADMIN만 허용한다. */
@@ -33,7 +36,7 @@ public class AdminAccommodationController {
 	@GetMapping
 	public ApiResponse<PageResponse<AdminAccommodationSummaryResponse>> getAccommodations(
 			@AuthenticationPrincipal AuthenticatedUser user,
-			@RequestParam(name = "status", defaultValue = "PENDING") ListingStatus status,
+			@RequestParam(name = "status", defaultValue = "PENDING") Accommodation.ListingStatus status,
 			@RequestParam(name = "page", defaultValue = "0") int page,
 			@RequestParam(name = "size", defaultValue = "20") int size) {
 		return ApiResponse.ok(adminAccommodationQueryService.getAccommodations(user, status, page, size));
@@ -47,23 +50,31 @@ public class AdminAccommodationController {
 		return ApiResponse.ok(adminAccommodationQueryService.getDetail(user, id));
 	}
 
+	/** POST /api/admin/accommodations/{id}/approve : 승인 */
 	@PostMapping("/{id}/approve")
-	public ApiResponse<ListingStatusResponse> approve(@PathVariable Long id) {
-		return ApiResponse.ok(adminAccommodationService.approve(id));
+	public ApiResponse<ListingStatusResponse> approve(@AuthenticationPrincipal AuthenticatedUser user,
+			@PathVariable Long id) {
+		return ApiResponse.ok(adminAccommodationService.approve(user.userId(), id));
 	}
 
+	/** POST /api/admin/accommodations/{id}/reject : 반려. 본문의 사유를 호스트에게 보여 준다. */
 	@PostMapping("/{id}/reject")
-	public ApiResponse<ListingStatusResponse> reject(@PathVariable Long id) {
-		return ApiResponse.ok(adminAccommodationService.reject(id));
+	public ApiResponse<ListingStatusResponse> reject(@AuthenticationPrincipal AuthenticatedUser user,
+			@PathVariable Long id, @Valid @RequestBody ListingStatusReasonRequest request) {
+		return ApiResponse.ok(adminAccommodationService.reject(user.userId(), id, request.reason()));
 	}
 
+	/** POST /api/admin/accommodations/{id}/suspend : 정지. 본문의 사유를 호스트에게 보여 준다. */
 	@PostMapping("/{id}/suspend")
-	public ApiResponse<ListingStatusResponse> suspend(@PathVariable Long id) {
-		return ApiResponse.ok(adminAccommodationService.suspend(id));
+	public ApiResponse<ListingStatusResponse> suspend(@AuthenticationPrincipal AuthenticatedUser user,
+			@PathVariable Long id, @Valid @RequestBody ListingStatusReasonRequest request) {
+		return ApiResponse.ok(adminAccommodationService.suspend(user.userId(), id, request.reason()));
 	}
 
+	/** POST /api/admin/accommodations/{id}/unsuspend : 정지 해제 */
 	@PostMapping("/{id}/unsuspend")
-	public ApiResponse<ListingStatusResponse> unsuspend(@PathVariable Long id) {
-		return ApiResponse.ok(adminAccommodationService.unsuspend(id));
+	public ApiResponse<ListingStatusResponse> unsuspend(@AuthenticationPrincipal AuthenticatedUser user,
+			@PathVariable Long id) {
+		return ApiResponse.ok(adminAccommodationService.unsuspend(user.userId(), id));
 	}
 }

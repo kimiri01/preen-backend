@@ -66,6 +66,7 @@ public class AccommodationQueryService {
 	private final RoomPriceRepository roomPriceRepository;
 	private final HostService hostService;
 	private final HostAccountRepository hostAccountRepository;
+	private final AccommodationStatusHistoryRepository accommodationStatusHistoryRepository;
 
 	public List<CategoryResponse> getCategories() {
 		return categoryRepository.findAllByOrderBySortOrderAsc().stream()
@@ -249,10 +250,23 @@ public class AccommodationQueryService {
 						.orElse(null),
 				accommodation.getLatitude(), accommodation.getLongitude(),
 				accommodation.getCheckInTime(), accommodation.getCheckOutTime(),
-				accommodation.getListingStatus(), imageUrls, amenities,
+				accommodation.getListingStatus(), findStatusReason(accommodation), imageUrls, amenities,
 				rooms.stream().map(r -> toRoomResponse(r, roomImages.getOrDefault(r.getId(), List.of()))).toList(),
 				getActiveRefundPolicy(id).orElse(null));
 
+	}
+
+	/** 반려·정지된 숙소면 관리자가 남긴 가장 최근 사유를, 그 밖의 상태면 null을 돌려준다. */
+	private String findStatusReason(Accommodation accommodation) {
+		ListingStatus status = accommodation.getListingStatus();
+		boolean hasAdminReason = status == ListingStatus.REJECTED || status == ListingStatus.SUSPENDED;
+		if (!hasAdminReason) {
+			return null;
+		}
+		return accommodationStatusHistoryRepository
+				.findFirstByAccommodationIdAndNewStatusOrderByIdDesc(accommodation.getId(), status)
+				.map(AccommodationStatusHistory::getReason)
+				.orElse(null);
 	}
 
 
