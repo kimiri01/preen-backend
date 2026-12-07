@@ -26,6 +26,7 @@ import com.preen.preen_backend.reservation.repository.ReservationStatusHistoryRe
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -43,6 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class ReservationCancelTest {
 
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final Long USER_ID = 7L;
     private static final Long RESERVATION_ID = 100L;
     // 7일 전까지 100%, 3일 전까지 50%, 그 뒤로는 환불 없음
@@ -74,7 +76,7 @@ class ReservationCancelTest {
     @Test
     @DisplayName("결제된 예약을 5일 전에 취소하면 재고를 되돌리고 50%를 환불한다")
     void cancelConfirmedReservationRefundsByPolicy() {
-        Reservation reservation = reservation(LocalDate.now().plusDays(5));
+        Reservation reservation = reservation(LocalDate.now(KST).plusDays(5));
         reservation.confirm();
         when(reservationRepository.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(reservation));
 
@@ -92,7 +94,7 @@ class ReservationCancelTest {
     @Test
     @DisplayName("결제 전(PENDING) 예약은 재고만 되돌리고 환불하지 않는다. 본문이 없어도 된다")
     void cancelPendingReservationSkipsRefund() {
-        Reservation reservation = reservation(LocalDate.now().plusDays(5));
+        Reservation reservation = reservation(LocalDate.now(KST).plusDays(5));
         when(reservationRepository.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(reservation));
 
         ReservationResponse response = service.cancel(USER_ID, RESERVATION_ID, null);
@@ -105,7 +107,7 @@ class ReservationCancelTest {
     @Test
     @DisplayName("체크인 당일에는 취소할 수 없다")
     void cannotCancelOnCheckInDay() {
-        Reservation reservation = reservation(LocalDate.now());
+        Reservation reservation = reservation(LocalDate.now(KST));
         reservation.confirm();
         when(reservationRepository.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(reservation));
 
@@ -117,8 +119,8 @@ class ReservationCancelTest {
     @Test
     @DisplayName("이미 취소된 예약은 다시 취소할 수 없다")
     void cannotCancelTwice() {
-        Reservation reservation = reservation(LocalDate.now().plusDays(5));
-        reservation.cancel(LocalDateTime.now());
+        Reservation reservation = reservation(LocalDate.now(KST).plusDays(5));
+        reservation.cancel(LocalDateTime.now(KST));
         when(reservationRepository.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(reservation));
 
         assertError(ReservationErrorCode.NOT_CANCELLABLE);
@@ -128,7 +130,7 @@ class ReservationCancelTest {
     @Test
     @DisplayName("남의 예약은 없는 예약으로 응답한다")
     void otherUsersReservationIsNotFound() {
-        Reservation reservation = reservation(LocalDate.now().plusDays(5));
+        Reservation reservation = reservation(LocalDate.now(KST).plusDays(5));
         when(reservationRepository.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(reservation));
 
         BusinessException error = assertThrows(BusinessException.class,
@@ -146,7 +148,7 @@ class ReservationCancelTest {
     }
 
     private static Reservation reservation(LocalDate checkIn) {
-        LocalDateTime createdAt = LocalDateTime.now().minusDays(1);
+        LocalDateTime createdAt = LocalDateTime.now(KST).minusDays(1);
         Reservation reservation = Reservation.pending("R0001", USER_ID, 1L, 1L, checkIn, checkIn.plusDays(2), 2,
                 "홍길동", "010-0000-0000", POLICY_SNAPSHOT, createdAt, createdAt.plusMinutes(10));
         ReflectionTestUtils.setField(reservation, "id", RESERVATION_ID); // id는 DB가 만들기 때문에 직접 넣어 줍니다
