@@ -26,6 +26,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     @Query("select r from Reservation r where r.id = :id")
     Optional<Reservation> findByIdForUpdate(@Param("id") Long id);
 
+    Optional<Reservation> findByReservationNo(String reservationNo);
+
     Page<Reservation> findByUserId(Long userId, Pageable pageable);
 
     /** 상태로 먼저 거른 뒤 페이지를 나눈다. page·size·totalPages도 거른 결과 기준이다. */
@@ -54,4 +56,18 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     List<Long> findIdsByStatusAndCheckOutTimePassed(@Param("status") Reservation.Status status,
                                                     @Param("today") LocalDate today,
                                                     @Param("nowTime") LocalTime nowTime);
+
+    /** 호스트 예약 검색. null인 조건은 적용하지 않는다. from·to는 체크인 날짜 기준(양 끝 포함). */
+    @Query("""
+        select r from Reservation r
+        where r.roomId in :roomIds
+          and (:status is null or r.status = :status)
+          and (:from is null or r.checkIn >= :from)
+          and (:to is null or r.checkIn <= :to)
+        """)
+    Page<Reservation> searchForHost(@Param("roomIds") Collection<Long> roomIds,
+                                    @Param("status") Reservation.Status status,
+                                    @Param("from") LocalDate from,
+                                    @Param("to") LocalDate to,
+                                    Pageable pageable);
 }
