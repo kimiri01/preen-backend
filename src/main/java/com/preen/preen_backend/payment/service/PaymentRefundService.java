@@ -1,8 +1,10 @@
 package com.preen.preen_backend.payment.service;
 
+import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.payment.client.TossPaymentClient;
 import com.preen.preen_backend.payment.entity.Payment;
 import com.preen.preen_backend.payment.entity.Payment.Status;
+import com.preen.preen_backend.payment.entity.PaymentLog.EventType;
 import com.preen.preen_backend.payment.entity.Refund;
 import com.preen.preen_backend.payment.repository.PaymentRepository;
 import com.preen.preen_backend.payment.repository.RefundRepository;
@@ -23,6 +25,7 @@ public class PaymentRefundService implements PaymentRefunder {
     private final PaymentRepository payments;
     private final RefundRepository refunds;
     private final TossPaymentClient tossPaymentClient;
+    private final PaymentLogCommandService paymentLogs;
 
     @Override
     @Transactional
@@ -35,7 +38,14 @@ public class PaymentRefundService implements PaymentRefunder {
 
         boolean hasRefund = refundAmount.signum() > 0;
         if (hasRefund) {
-            tossPaymentClient.cancel(payment.getPaymentKey(), refundAmount, reason, "cancel-" + payment.getId());
+            try {
+                tossPaymentClient.cancel(payment.getPaymentKey(), refundAmount, reason, "cancel-" + payment.getId());
+            } catch (BusinessException error) {
+                // 예외로 예약 취소 전체가 롤백돼도 이 기록은 남는다.
+                paymentLogs.record(payment.getId(), EventType.CANCEL_FAILED, error.getErrorCode().name());
+                throw error;
+            }
+            paymentLogs.record(payment.getId(), EventType.CANCEL_DONE, null);
             payment.markRefunded();
         }
         refunds.save(Refund.completed(payment.getId(), refundAmount, penaltyAmount, reason, LocalDateTime.now(KST)));

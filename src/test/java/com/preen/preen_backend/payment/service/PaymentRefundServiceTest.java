@@ -14,6 +14,7 @@ import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.payment.client.TossPaymentClient;
 import com.preen.preen_backend.payment.entity.Payment;
 import com.preen.preen_backend.payment.entity.Payment.Status;
+import com.preen.preen_backend.payment.entity.PaymentLog.EventType;
 import com.preen.preen_backend.payment.entity.Refund;
 import com.preen.preen_backend.payment.exception.PaymentErrorCode;
 import com.preen.preen_backend.payment.repository.PaymentRepository;
@@ -36,7 +37,8 @@ class PaymentRefundServiceTest {
     private final PaymentRepository payments = mock(PaymentRepository.class);
     private final RefundRepository refunds = mock(RefundRepository.class);
     private final TossPaymentClient toss = mock(TossPaymentClient.class);
-    private final PaymentRefundService service = new PaymentRefundService(payments, refunds, toss);
+    private final PaymentLogCommandService paymentLogs = mock(PaymentLogCommandService.class);
+    private final PaymentRefundService service = new PaymentRefundService(payments, refunds, toss, paymentLogs);
     private final Payment payment = Payment.prepareTossPayment(RESERVATION_ID, "order-123", AMOUNT);
 
     @BeforeEach
@@ -59,6 +61,7 @@ class PaymentRefundServiceTest {
         assertEquals(0, new BigDecimal("120000").compareTo(saved.getAmount()));
         assertEquals(0, new BigDecimal("120000").compareTo(saved.getPenaltyAmount()));
         assertEquals(Refund.Status.COMPLETED, saved.getStatus());
+        verify(paymentLogs).record(PAYMENT_ID, EventType.CANCEL_DONE, null);
     }
 
     @Test
@@ -66,7 +69,7 @@ class PaymentRefundServiceTest {
     void zeroRefundSkipsToss() {
         service.refund(RESERVATION_ID, BigDecimal.ZERO, AMOUNT, "사용자 취소");
 
-        verifyNoInteractions(toss);
+        verifyNoInteractions(toss, paymentLogs);
         assertEquals(Status.PAID, payment.getStatus());
         assertEquals(0, AMOUNT.compareTo(savedRefund().getPenaltyAmount()));
     }
@@ -84,7 +87,7 @@ class PaymentRefundServiceTest {
     }
 
     @Test
-    @DisplayName("토스 취소가 실패하면 예외를 그대로 던지고 기록하지 않는다")
+    @DisplayName("토스 취소가 실패하면 예외를 그대로 던지고 환불은 기록하지 않지만 실패 로그는 남긴다")
     void tossFailurePropagates() {
         doThrow(new BusinessException(PaymentErrorCode.PAYMENT_TOSS_CANCEL_FAILED))
                 .when(toss).cancel(any(), any(), any(), any());
@@ -95,6 +98,7 @@ class PaymentRefundServiceTest {
         assertEquals(PaymentErrorCode.PAYMENT_TOSS_CANCEL_FAILED, error.getErrorCode());
         assertEquals(Status.PAID, payment.getStatus());
         verify(refunds, never()).save(any());
+        verify(paymentLogs).record(PAYMENT_ID, EventType.CANCEL_FAILED, "PAYMENT_TOSS_CANCEL_FAILED");
     }
 
     private Refund savedRefund() {
