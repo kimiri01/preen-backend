@@ -1,6 +1,6 @@
 package com.preen.preen_backend.reservation.repository;
 
-import com.preen.preen_backend.reservation.domain.Reservation;
+import com.preen.preen_backend.reservation.entity.Reservation;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

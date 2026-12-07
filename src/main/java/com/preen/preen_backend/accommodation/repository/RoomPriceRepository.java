@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.preen.preen_backend.accommodation.domain.Room;
+import com.preen.preen_backend.accommodation.entity.Room;
 
 /** 숙소 카드의 최저 1박 요금 조회 저장소 */
 public interface RoomPriceRepository extends JpaRepository<Room, Long> {
@@ -24,7 +24,7 @@ public interface RoomPriceRepository extends JpaRepository<Room, Long> {
 	@Query("""
 			select r.accommodationId as accommodationId, min(r.nightlyPrice) as minNightlyPrice
 			from Room r
-			where r.status = com.preen.preen_backend.accommodation.domain.Room.RoomStatus.ACTIVE
+			where r.status = com.preen.preen_backend.accommodation.entity.Room.RoomStatus.ACTIVE
 			  and r.accommodationId in :accommodationIds
 			group by r.accommodationId
 			""")

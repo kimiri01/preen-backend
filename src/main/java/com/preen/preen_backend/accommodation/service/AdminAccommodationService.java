@@ -1,6 +1,6 @@
 package com.preen.preen_backend.accommodation.service;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.ListingStatusResponse;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;

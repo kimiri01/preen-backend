@@ -21,9 +21,9 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Room;
-import com.preen.preen_backend.accommodation.domain.Room.RoomStatus;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Room;
+import com.preen.preen_backend.accommodation.entity.Room.RoomStatus;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.RoomResponse;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.RoomStatusUpdateRequest;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;

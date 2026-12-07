@@ -7,9 +7,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.preen.preen_backend.reservation.domain.Reservation;
-import com.preen.preen_backend.reservation.domain.Reservation.Status;
-import com.preen.preen_backend.reservation.domain.ReservationStatusHistory;
+import com.preen.preen_backend.reservation.entity.Reservation;
+import com.preen.preen_backend.reservation.entity.Reservation.Status;
+import com.preen.preen_backend.reservation.entity.ReservationStatusHistory;
 import com.preen.preen_backend.reservation.repository.ReservationRepository;
 import com.preen.preen_backend.reservation.repository.ReservationStatusHistoryRepository;
 import java.time.Clock;

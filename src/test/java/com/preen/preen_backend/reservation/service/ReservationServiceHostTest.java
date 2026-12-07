@@ -23,7 +23,7 @@ import org.mockito.MockitoAnnotations;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
-import com.preen.preen_backend.reservation.domain.Reservation;
+import com.preen.preen_backend.reservation.entity.Reservation;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.HostReservationDetail;
 import com.preen.preen_backend.reservation.exception.ReservationErrorCode;
 import com.preen.preen_backend.reservation.repository.ReservationPriceItemRepository;

@@ -1,4 +1,4 @@
-package com.preen.preen_backend.inventory.domain;
+package com.preen.preen_backend.inventory.entity;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
