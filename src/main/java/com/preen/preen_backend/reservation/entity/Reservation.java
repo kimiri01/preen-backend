@@ -1,4 +1,4 @@
-package com.preen.preen_backend.reservation.domain;
+package com.preen.preen_backend.reservation.entity;
 
 import com.preen.preen_backend.common.crypto.EncryptedStringConverter;
 import jakarta.persistence.*;

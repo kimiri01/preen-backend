@@ -22,12 +22,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.BeanUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
-import com.preen.preen_backend.accommodation.domain.AccommodationCategory;
-import com.preen.preen_backend.accommodation.domain.AccommodationImage;
-import com.preen.preen_backend.accommodation.domain.Amenity;
-import com.preen.preen_backend.accommodation.domain.Region;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
+import com.preen.preen_backend.accommodation.entity.AccommodationCategory;
+import com.preen.preen_backend.accommodation.entity.AccommodationImage;
+import com.preen.preen_backend.accommodation.entity.Amenity;
+import com.preen.preen_backend.accommodation.entity.Region;
 import com.preen.preen_backend.accommodation.dto.AccommodationDetailResponse;
 import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundPolicyResponse;
 import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundRule;

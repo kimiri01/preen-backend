@@ -1,4 +1,4 @@
-package com.preen.preen_backend.reservation.domain;
+package com.preen.preen_backend.reservation.entity;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;

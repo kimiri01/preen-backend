@@ -6,7 +6,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * 숙소 체크아웃 시각이 지난 결제 완료 예약을 주기적으로 이용 완료로 바꾼다. (기본 5분마다)
+ * 숙소 체크아웃 시각이 지난 결제 완료 예약을 주기적으로 이용 완료로 바꾼다.
+ * 주기는 application.properties의 staybook.reservation.complete-interval-ms (기본 5분)
  * 서버가 여러 대여도 예약 행을 잠그고 상태를 다시 확인하므로 중복 처리되지 않는다.
  */
 @Slf4j

@@ -1,6 +1,6 @@
 package com.preen.preen_backend.reservation.repository;
 
-import com.preen.preen_backend.reservation.domain.Reservation;
+import com.preen.preen_backend.reservation.entity.Reservation;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -70,4 +70,18 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     List<Long> findIdsByStatusAndCheckOutTimePassed(@Param("status") Reservation.Status status,
                                                     @Param("today") LocalDate today,
                                                     @Param("nowTime") LocalTime nowTime);
+
+    /** 호스트 예약 검색. null인 조건은 적용하지 않는다. from·to는 체크인 날짜 기준(양 끝 포함). */
+    @Query("""
+        select r from Reservation r
+        where r.roomId in :roomIds
+          and (:status is null or r.status = :status)
+          and (:from is null or r.checkIn >= :from)
+          and (:to is null or r.checkIn <= :to)
+        """)
+    Page<Reservation> searchForHost(@Param("roomIds") Collection<Long> roomIds,
+                                    @Param("status") Reservation.Status status,
+                                    @Param("from") LocalDate from,
+                                    @Param("to") LocalDate to,
+                                    Pageable pageable);
 }

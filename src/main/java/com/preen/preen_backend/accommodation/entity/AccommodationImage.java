@@ -1,4 +1,4 @@
-package com.preen.preen_backend.accommodation.domain;
+package com.preen.preen_backend.accommodation.entity;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -6,17 +6,17 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "room_images")
+@Table(name = "accommodation_images")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class RoomImage {
+public class AccommodationImage {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column(nullable = false)
-    private Long roomId;
+    private Long accommodationId;
 
     @Column(nullable = false, length = 500)
     private String imageUrl;
@@ -24,9 +24,9 @@ public class RoomImage {
     @Column(nullable = false)
     private int sortOrder;
 
-    public static RoomImage of(Long roomId, String imageUrl, int sortOrder) {
-        RoomImage image = new RoomImage();
-        image.roomId = roomId;
+    public static AccommodationImage of(Long accommodationId, String imageUrl, int sortOrder) {
+        AccommodationImage image = new AccommodationImage();
+        image.accommodationId = accommodationId;
         image.imageUrl = imageUrl;
         image.sortOrder = sortOrder;
         return image;

@@ -1,7 +1,7 @@
 package com.preen.preen_backend.inventory.repository;
 
-import com.preen.preen_backend.inventory.domain.InventoryHold;
-import com.preen.preen_backend.inventory.domain.InventoryHold.HoldStatus;
+import com.preen.preen_backend.inventory.entity.InventoryHold;
+import com.preen.preen_backend.inventory.entity.InventoryHold.HoldStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;

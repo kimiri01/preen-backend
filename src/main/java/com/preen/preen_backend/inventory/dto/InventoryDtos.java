@@ -1,6 +1,6 @@
 package com.preen.preen_backend.inventory.dto;
 
-import com.preen.preen_backend.inventory.domain.RoomInventory;
+import com.preen.preen_backend.inventory.entity.RoomInventory;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;

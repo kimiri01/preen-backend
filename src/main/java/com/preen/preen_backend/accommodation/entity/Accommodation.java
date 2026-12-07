@@ -1,4 +1,4 @@
-package com.preen.preen_backend.accommodation.domain;
+package com.preen.preen_backend.accommodation.entity;
 
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.common.exception.BusinessException;

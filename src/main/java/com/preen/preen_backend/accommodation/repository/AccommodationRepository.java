@@ -12,8 +12,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
 
 public interface AccommodationRepository extends JpaRepository<Accommodation, Long> {
 
@@ -47,7 +47,7 @@ public interface AccommodationRepository extends JpaRepository<Accommodation, Lo
 			  and ((:guestCount is null and :dateFilter = false) or exists (
 			        select r.id from Room r
 			        where r.accommodationId = a.id
-			          and r.status = com.preen.preen_backend.accommodation.domain.Room.RoomStatus.ACTIVE
+			          and r.status = com.preen.preen_backend.accommodation.entity.Room.RoomStatus.ACTIVE
 			          and (:guestCount is null or r.maxCapacity >= :guestCount)
 			          and (:dateFilter = false or (select count(i) from RoomInventory i
 			               where i.roomId = r.id
