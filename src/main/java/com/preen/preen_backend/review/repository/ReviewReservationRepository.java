@@ -60,6 +60,9 @@ public class ReviewReservationRepository {
             LocalDate checkOut,
             long accommodationId
     ) {
+        /** 이용 완료 예약의 상태값. reservations.status에 저장된 Reservation.Status.COMPLETED와 같다. */
+        private static final String COMPLETED_STATUS = "COMPLETED";
+
         public boolean isOwnedBy(long requestUserId) {
             return userId == requestUserId;
         }
@@ -69,7 +72,7 @@ public class ReviewReservationRepository {
          * 예약을 이용 완료(COMPLETED)로 바꾸므로, COMPLETED인 예약만 이용을 마친 것으로 본다.
          */
         public boolean isStayCompleted() {
-            return "COMPLETED".equals(status);
+            return COMPLETED_STATUS.equals(status);
         }
     }
 }
