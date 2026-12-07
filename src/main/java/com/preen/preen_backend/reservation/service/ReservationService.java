@@ -327,11 +327,17 @@ import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
 
         /** 예약 때 저장한 환불정책 스냅샷(RefundPolicyResponse JSON)에서 규칙을 읽는다. */
         private List<RefundRule> readRefundRules(Reservation reservation) {
+            List<RefundRule> rules;
             try {
-                return objectMapper.readValue(reservation.getRefundPolicySnapshot(), RefundPolicyResponse.class).rules();
+                rules = objectMapper.readValue(reservation.getRefundPolicySnapshot(), RefundPolicyResponse.class).rules();
             } catch (JacksonException e) {
                 throw new IllegalStateException("환불정책 스냅샷을 읽을 수 없습니다. reservationId=" + reservation.getId(), e);
             }
+            // 규칙이 없을 때 0%로 계산하면 사용자가 전액을 잃으므로, 환불 계산 전에 실패시킨다.
+            if (rules == null || rules.isEmpty()) {
+                throw new IllegalStateException("환불정책 스냅샷에 환불 규칙이 없습니다. reservationId=" + reservation.getId());
+            }
+            return rules;
         }
 
 

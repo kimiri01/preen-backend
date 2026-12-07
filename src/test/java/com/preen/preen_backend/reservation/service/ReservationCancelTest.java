@@ -141,6 +141,21 @@ class ReservationCancelTest {
         verify(inventoryService, never()).release(eq(RESERVATION_ID));
     }
 
+    @Test
+    @DisplayName("환불정책 스냅샷에 규칙이 없으면 0%로 계산하지 않고 환불 전에 실패한다")
+    void missingRefundRulesFailsBeforeRefund() {
+        Reservation reservation = reservation(LocalDate.now(KST).plusDays(5));
+        reservation.confirm();
+        ReflectionTestUtils.setField(reservation, "refundPolicySnapshot", "{\"id\":1,\"policyText\":\"규정\"}");
+        when(reservationRepository.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(reservation));
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> service.cancel(USER_ID, RESERVATION_ID, null));
+
+        assertEquals(true, error.getMessage().contains("reservationId=" + RESERVATION_ID));
+        verifyNoInteractions(paymentRefunder);
+    }
+
     private void assertError(ReservationErrorCode expected) {
         BusinessException error = assertThrows(BusinessException.class,
                 () -> service.cancel(USER_ID, RESERVATION_ID, null));
