@@ -17,12 +17,16 @@ import org.springframework.stereotype.Service;
 import com.preen.preen_backend.host.dto.HostDtos.*;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 
 
 @Service
 @RequiredArgsConstructor
 public class HostService {
+    /** 날짜·시각은 서버 시간대와 상관없이 한국 시간으로 계산한다. */
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
     private final HostBusinessRepository businessRepository;
     private final UserRoleService userRoleService;
     private final AccessTokenIssuer accessTokenIssuer;
@@ -46,7 +50,7 @@ public class HostService {
         HostBusiness business;
         try{
             business = businessRepository.saveAndFlush(HostBusiness.approved(
-                    userId, request.businessName().trim(), registrationNo, LocalDateTime.now()));
+                    userId, request.businessName().trim(), registrationNo, LocalDateTime.now(KST)));
         }catch (DataIntegrityViolationException e){
             throw new BusinessException(HostErrorCode.DUPLICATE_REGISTRATION_NO);
         }

@@ -36,6 +36,7 @@ import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +50,9 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
     @Service
     @RequiredArgsConstructor
     public class ReservationService {
+        /** 날짜·시각은 서버 시간대와 상관없이 한국 시간으로 계산한다. */
+        private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
 
         private static final int MAX_PAGE_SIZE = 50;
         private static final String NO_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -77,7 +81,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
          */
         @Transactional
         public ReservationResponse create(Long userId, CreateRequest request) {
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(KST);
             LocalDate today = now.toLocalDate();
             if (!request.checkOut().isAfter(request.checkIn()) || request.checkIn().isBefore(today)) {
                 throw new BusinessException(ReservationErrorCode.INVALID_DATES);
@@ -219,7 +223,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
          * @return 만료 처리한 예약 수
          */
         public int expireOverdue() {
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(KST);
             int expired = 0;
             for (Long id : reservationRepository.findIdsByStatusAndHoldExpired(Status.PENDING, now)) {
                 try {
