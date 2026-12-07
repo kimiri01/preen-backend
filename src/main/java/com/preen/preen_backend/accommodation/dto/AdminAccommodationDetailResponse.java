@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.List;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
+import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.AmenityResponse;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.HostAccommodationDetail;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.RoomResponse;

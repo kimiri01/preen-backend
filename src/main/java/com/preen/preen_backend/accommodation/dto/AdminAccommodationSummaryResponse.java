@@ -2,8 +2,8 @@ package com.preen.preen_backend.accommodation.dto;
 
 import java.time.LocalDateTime;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
+import com.preen.preen_backend.accommodation.entity.*;
+
 
 /** 관리자 숙소 검수 목록의 한 줄 */
 public record AdminAccommodationSummaryResponse(
@@ -12,7 +12,7 @@ public record AdminAccommodationSummaryResponse(
 		String businessName,
 		String regionName,
 		String categoryName,
-		ListingStatus listingStatus,
+		Accommodation.ListingStatus listingStatus,
 		long roomCount,
 		boolean hasRefundPolicy,
 		LocalDateTime createdAt) {

@@ -12,12 +12,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
-import com.preen.preen_backend.accommodation.domain.AccommodationCategory;
-import com.preen.preen_backend.accommodation.domain.RefundPolicy;
-import com.preen.preen_backend.accommodation.domain.Region;
-import com.preen.preen_backend.accommodation.domain.Room;
+import com.preen.preen_backend.accommodation.entity.*;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationDetailResponse;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
@@ -53,7 +48,7 @@ public class AdminAccommodationQueryService {
 
 	/** 판매 상태별 숙소 목록을 오래된 등록 순으로 반환한다. ADMIN만 호출할 수 있다. */
 	public PageResponse<AdminAccommodationSummaryResponse> getAccommodations(AuthenticatedUser user,
-			ListingStatus status, int page, int size) {
+                                                                             Accommodation.ListingStatus status, int page, int size) {
 		assertAdmin(user);
 
 		int safePage = Math.max(page, 0);
