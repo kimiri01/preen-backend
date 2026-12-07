@@ -1,8 +1,8 @@
 package com.preen.preen_backend.accommodation.dto;
 
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Room;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Room;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
@@ -139,6 +139,8 @@ public final class HostAccommodationDtos {
             LocalTime checkInTime,
             LocalTime checkOutTime,
             Accommodation.ListingStatus listingStatus,
+            // 반려·정지 상태일 때 관리자가 남긴 사유. 그 밖의 상태면 null
+            String statusReason,
             List<String> imageUrls,
             List<AmenityResponse> amenities,
             List<RoomResponse> rooms,

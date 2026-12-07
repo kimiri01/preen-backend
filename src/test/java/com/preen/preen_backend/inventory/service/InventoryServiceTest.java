@@ -22,7 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
-import com.preen.preen_backend.inventory.domain.RoomInventory;
+import com.preen.preen_backend.inventory.entity.RoomInventory;
 import com.preen.preen_backend.inventory.exception.InventoryErrorCode;
 import com.preen.preen_backend.inventory.repository.InventoryHoldRepository;
 import com.preen.preen_backend.inventory.repository.RoomInventoryRepository;

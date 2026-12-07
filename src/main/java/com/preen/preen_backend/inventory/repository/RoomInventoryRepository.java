@@ -1,6 +1,6 @@
 package com.preen.preen_backend.inventory.repository;
 
-import com.preen.preen_backend.inventory.domain.RoomInventory;
+import com.preen.preen_backend.inventory.entity.RoomInventory;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;

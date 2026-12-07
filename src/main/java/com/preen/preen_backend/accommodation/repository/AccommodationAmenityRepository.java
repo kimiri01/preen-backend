@@ -1,6 +1,6 @@
 package com.preen.preen_backend.accommodation.repository;
 
-import com.preen.preen_backend.accommodation.domain.AccommodationAmenity;
+import com.preen.preen_backend.accommodation.entity.AccommodationAmenity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;

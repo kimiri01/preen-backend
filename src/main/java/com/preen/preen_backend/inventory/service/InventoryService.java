@@ -4,25 +4,25 @@ package com.preen.preen_backend.inventory.service;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
-import com.preen.preen_backend.inventory.domain.RoomInventory;
+import com.preen.preen_backend.inventory.entity.RoomInventory;
 import com.preen.preen_backend.inventory.dto.InventoryDtos.*;
 import com.preen.preen_backend.inventory.exception.InventoryErrorCode;
 import com.preen.preen_backend.inventory.repository.InventoryHoldRepository;
 import com.preen.preen_backend.inventory.repository.RoomInventoryRepository;
 import com.preen.preen_backend.inventory.repository.RoomInventoryRepository.NightView;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.parameters.P;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.preen.preen_backend.inventory.dto.InventoryDtos.NightPrice;
-import com.preen.preen_backend.inventory.domain.InventoryHold;
-import com.preen.preen_backend.inventory.domain.InventoryHold.HoldStatus;
+import com.preen.preen_backend.inventory.entity.InventoryHold;
+import com.preen.preen_backend.inventory.entity.InventoryHold.HoldStatus;
 import com.preen.preen_backend.inventory.repository.InventoryHoldRepository.HoldView;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -34,6 +34,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class InventoryService {
+    /** 날짜·시각은 서버 시간대와 상관없이 한국 시간으로 계산한다. */
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
 
 
     /** 한 번에 조회·예약할 수 있는 최대 박수. */
@@ -145,7 +148,7 @@ public class InventoryService {
     private void validateSetRequest(SetInventoriesRequest request) {
         LocalDate start = request.startDate();
         LocalDate end = request.endDate();
-        if (end.isBefore(start) || start.isBefore(LocalDate.now())) {
+        if (end.isBefore(start) || start.isBefore(LocalDate.now(KST))) {
             throw new BusinessException(InventoryErrorCode.INVALID_DATE_RANGE);
         }
         if (ChronoUnit.DAYS.between(start, end) >= MAX_SET_DAYS) {
@@ -194,7 +197,7 @@ public class InventoryService {
      */
     @Transactional
     public int generateUpcoming() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(KST);
         LocalDate last = today.plusDays(properties.generateDays());
         int created = 0;
         for (RoomInfo room : accommodationQueryService.getAllActiveRooms()) {

@@ -9,6 +9,7 @@ import com.preen.preen_backend.payment.repository.RefundRepository;
 import com.preen.preen_backend.reservation.service.PaymentRefunder;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class PaymentRefundService implements PaymentRefunder {
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
     private final PaymentRepository payments;
     private final RefundRepository refunds;
     private final TossPaymentClient tossPaymentClient;
@@ -35,6 +38,6 @@ public class PaymentRefundService implements PaymentRefunder {
             tossPaymentClient.cancel(payment.getPaymentKey(), refundAmount, reason, "cancel-" + payment.getId());
             payment.markRefunded();
         }
-        refunds.save(Refund.completed(payment.getId(), refundAmount, penaltyAmount, reason, LocalDateTime.now()));
+        refunds.save(Refund.completed(payment.getId(), refundAmount, penaltyAmount, reason, LocalDateTime.now(KST)));
     }
 }

@@ -2,6 +2,7 @@ package com.preen.preen_backend.payment.service;
 
 import com.preen.preen_backend.payment.repository.RefundRepository;
 import com.preen.preen_backend.payment.repository.RefundRepository.RefundRow;
+import com.preen.preen_backend.reservation.dto.ReservationDtos;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.RefundInfo;
 import com.preen.preen_backend.reservation.service.RefundInfoProvider;
 import java.util.Collection;
@@ -24,7 +25,7 @@ public class PaymentRefundInfoProvider implements RefundInfoProvider {
         return refunds.findRowsByReservationIds(reservationIds).stream()
                 .collect(Collectors.toMap(RefundRow::getReservationId,
                         row -> new RefundInfo(row.getAmount(), row.getPenaltyAmount(),
-                                row.getStatus().name(), row.getRefundedAt()),
+                                row.getStatus().name(), ReservationDtos.toKst(row.getRefundedAt())),
                         (latest, older) -> latest));
     }
 }

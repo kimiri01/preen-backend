@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.preen.preen_backend.accommodation.domain.Amenity;
+import com.preen.preen_backend.accommodation.entity.Amenity;
 
 /** [kny] 숙소 상세페이지 "시설/서비스" 조회 저장소 */
 public interface AmenityRepository extends JpaRepository<Amenity, Long> {

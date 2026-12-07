@@ -7,11 +7,11 @@ import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.inventory.service.InventoryService;
 import com.preen.preen_backend.payment.service.PaymentQueryService;
-import com.preen.preen_backend.reservation.domain.ReservationPriceItem;
-import com.preen.preen_backend.reservation.domain.ReservationPriceItem.ItemType;
-import com.preen.preen_backend.reservation.domain.ReservationStatusHistory;
-import com.preen.preen_backend.reservation.dto.ReservationDtos.*;
+import com.preen.preen_backend.reservation.entity.ReservationPriceItem;
+import com.preen.preen_backend.reservation.entity.ReservationPriceItem.ItemType;
+import com.preen.preen_backend.reservation.entity.ReservationStatusHistory;
 import com.preen.preen_backend.reservation.dto.ReservationDtos;
+import com.preen.preen_backend.reservation.dto.ReservationDtos.*;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -20,8 +20,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
-import com.preen.preen_backend.reservation.domain.Reservation;
-import com.preen.preen_backend.reservation.domain.Reservation.Status;
+import com.preen.preen_backend.reservation.entity.Reservation;
+import com.preen.preen_backend.reservation.entity.Reservation.Status;
 import com.preen.preen_backend.reservation.exception.ReservationErrorCode;
 import com.preen.preen_backend.reservation.repository.ReservationPriceItemRepository;
 import com.preen.preen_backend.reservation.repository.ReservationRepository;
@@ -40,10 +40,10 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import com.preen.preen_backend.reservation.service.RefundCalculator.RefundAmount;
 import com.preen.preen_backend.reservation.service.TempUserService.UserMeResponse;
@@ -55,6 +55,9 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
     @Service
     @RequiredArgsConstructor
     public class ReservationService {
+        /** 날짜·시각은 서버 시간대와 상관없이 한국 시간으로 계산한다. */
+        private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
 
         private static final int MAX_PAGE_SIZE = 50;
         private static final String NO_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -84,7 +87,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
          */
         @Transactional
         public ReservationResponse create(Long userId, CreateRequest request) {
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(KST);
             LocalDate today = now.toLocalDate();
             if (!request.checkOut().isAfter(request.checkIn()) || request.checkIn().isBefore(today)) {
                 throw new BusinessException(ReservationErrorCode.INVALID_DATES);
@@ -167,7 +170,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
          */
         @Transactional
         public ReservationResponse cancel(Long userId, Long reservationId, CancelRequest request) {
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(KST);
             Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
                     .filter(r -> r.getUserId().equals(userId))
                     .orElseThrow(() -> new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND));
@@ -201,7 +204,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
          * @return 만료 처리한 예약 수
          */
         public int expireOverdue() {
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(KST);
             int expired = 0;
             for (Long id : reservationRepository.findIdsByStatusAndHoldExpired(Status.PENDING, now)) {
                 try {
@@ -227,6 +230,65 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             recordHistory(reservationId, null, Status.PENDING, Status.CANCELLED, "결제 시간 만료", now);
             return true;
         }
+
+
+
+
+        //--------------------호스트--------------
+        @Transactional(readOnly = true)
+        public HostReservationDetail getDetailForHost(Long hostUserId, String reservationNo){
+            Reservation r = reservationRepository.findByReservationNo(reservationNo)
+                    .orElseThrow(() -> new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND));
+
+            RoomInfo room = accommodationQueryService.getRoomInfo(r.getRoomId());
+
+            //남의 숙소 예약은 없는 예약으로 응답한다.
+            boolean isOwner = accommodationQueryService.isOwnedBy(room.accommodationId(), hostUserId);
+            if(!isOwner){
+                throw new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND);
+            }
+
+            List<PriceItemResponse> items = priceItemRepository
+                    .findByReservationIdInOrderByIdAsc(List.of(r.getId()))
+                    .stream()
+                    .map(PriceItemResponse::of)
+                    .toList();
+            RefundInfo refund = refundInfoProvider.findByReservationIds(List.of(r.getId()))
+                    .get(r.getId());
+
+            return new HostReservationDetail(
+                    r.getReservationNo(),
+                    room.accommodationId(), room.accommodationName(),
+                    r.getRoomId(), room.roomName(),
+                    r.getCheckIn(), r.getCheckOut(), r.getGuestCount(), r.getGuestName(), r.getGuestPhone(),
+                    r.getTotalPrice(), r.getStatus().name(), ReservationDtos.toKst(r.getCancelledAt()),
+                    ReservationDtos.toKst(r.getCreatedAt()),
+                    items, refund);
+
+        }
+
+
+        /** 호스트 본인 숙소의 예약 목록. 숙소·상태·체크인 기간으로 거른다. */
+        @Transactional(readOnly = true)
+        public PageResponse<HostReservationSummary> getForHost(Long hostUserId, HostReservationSearch search,
+                                                               int page, int size) {
+            if (search.from() != null && search.to() != null && search.from().isAfter(search.to())) {
+                throw new BusinessException(ReservationErrorCode.INVALID_SEARCH_RANGE);
+            }
+            List<Long> roomIds = accommodationQueryService.getRoomIdsOfHost(hostUserId, search.accommodationId());
+            if (roomIds.isEmpty()) {
+                return PageResponse.of(Page.<Reservation>empty(pageable(page, size)), r->null);
+            }
+
+            Page<Reservation> reservations = reservationRepository.searchForHost(
+                    roomIds, search.status(), search.from(), search.to(), pageable(page, size));
+            Map<Long, RoomInfo> rooms = accommodationQueryService.getRoomInfos(
+                    reservations.stream().map(Reservation::getRoomId).distinct().toList());
+            return PageResponse.of(reservations, r -> HostReservationSummary.of(r, rooms.get(r.getRoomId())));
+        }
+
+
+
 
 //--------------------내부
 
@@ -299,7 +361,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
                         r.getGuestName(),
                         r.getTotalPrice(),
                         r.getStatus().name(),
-                        r.getHoldExpiresAt()
+                        ReservationDtos.toKst(r.getHoldExpiresAt())
                 );
             });
         }
@@ -328,7 +390,8 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             return new ReservationResponse(r.getId(), r.getReservationNo(), room.accommodationId(),
                     room.accommodationName(), room.roomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(),
                     r.getGuestCount(), r.getGuestName(), r.getGuestPhone(), r.getTotalPrice(), r.getStatus().name(),
-                    r.getHoldExpiresAt(), r.getCancelledAt(), r.getCreatedAt(), approvedAt,
+                    ReservationDtos.toKst(r.getHoldExpiresAt()), ReservationDtos.toKst(r.getCancelledAt()),
+                    ReservationDtos.toKst(r.getCreatedAt()), ReservationDtos.toKst(approvedAt),
                     items.stream().map(i -> new PriceItemResponse(i.getItemType().name(), i.getName(), i.getAmount()))
                             .toList(),
                     policy, refund);

@@ -2,7 +2,7 @@ package com.preen.preen_backend.reservation.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.preen.preen_backend.accommodation.dto.RefundRule;
+import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundRule;
 import com.preen.preen_backend.reservation.service.RefundCalculator.RefundAmount;
 import java.math.BigDecimal;
 import java.time.LocalDate;

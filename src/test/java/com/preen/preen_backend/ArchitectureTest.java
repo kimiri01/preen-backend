@@ -70,17 +70,12 @@ class ArchitectureTest {
 	}
 
 	@Test
-	@DisplayName("새 기능의 @Entity는 entity 패키지에 둔다 (기존 domain 패키지는 예외)")
+	@DisplayName("@Entity는 entity 패키지에 둔다")
 	void entitiesResideInEntityPackage() {
 		classes()
 				.that().areAnnotatedWith(Entity.class)
-				.should().resideInAnyPackage(
-						"..entity..",
-						// 이미 domain/을 쓰고 있는 기존 기능은 옮기지 않습니다.
-						BASE + ".accommodation.domain..",
-						BASE + ".inventory.domain..",
-						BASE + ".reservation.domain..")
-				.because("새 기능의 Entity 폴더 이름을 entity/로 통일합니다 (AGENTS.md 1. 패키지 구조)")
+				.should().resideInAPackage("..entity..")
+				.because("모든 기능의 Entity 폴더 이름을 entity/로 통일합니다 (AGENTS.md 1. 패키지 구조)")
 				.check(classes);
 	}
 

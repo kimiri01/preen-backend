@@ -25,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class PaymentCommandService {
+    /** 날짜·시각은 서버 시간대와 상관없이 한국 시간으로 계산한다. */
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
     private final PaymentReservationRepository reservations;
     private final PaymentRepository payments;
     private final TossPaymentClient tossPaymentClient;
@@ -92,7 +95,7 @@ public class PaymentCommandService {
 
         Approval approval = resolveApproval(payment, request);
         payment.markPaid(approval.paymentKey(),
-                approval.approvedAt().atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime());
+                approval.approvedAt().atZoneSameInstant(KST).toLocalDateTime());
         reservations.confirmReservation(reservationId, userId, inventoryIds);
         return confirmedResponse(payment);
     }
@@ -128,13 +131,13 @@ public class PaymentCommandService {
     }
 
     private ConfirmResponse confirmedResponse(Payment payment) {
-        OffsetDateTime approvedAt = payment.getPaidAt().atZone(ZoneId.systemDefault()).toOffsetDateTime();
+        OffsetDateTime approvedAt = payment.getPaidAt().atZone(KST).toOffsetDateTime();
         return new ConfirmResponse(payment.getReservationId(), payment.getOrderId(),
                 payment.getAmount(), "CONFIRMED", approvedAt);
     }
 
     private void validateReservationPayable(PaymentReservation reservation) {
-        if (!reservation.holdExpiresAt().isAfter(LocalDateTime.now())) {
+        if (!reservation.holdExpiresAt().isAfter(LocalDateTime.now(KST))) {
             throw new BusinessException(PaymentErrorCode.PAYMENT_RESERVATION_EXPIRED);
         }
         if (!"PENDING".equals(reservation.status())) {
