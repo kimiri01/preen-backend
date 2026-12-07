@@ -47,6 +47,10 @@ public interface HostAccountRepository extends JpaRepository<Accommodation, Long
 			""", nativeQuery = true)
 	Optional<BusinessView> findBusiness(@Param("hostBusinessId") Long hostBusinessId);
 
+	/** 사업자를 등록한 호스트 회원 ID (관리자 숙소 상태 이력에서 호스트가 바꾼 건을 가릴 때 쓴다) */
+	@Query(value = "SELECT hb.host_user_id FROM host_businesses hb WHERE hb.id = :hostBusinessId", nativeQuery = true)
+	Optional<Long> findHostUserId(@Param("hostBusinessId") Long hostBusinessId);
+
 	/** 사업자명·사업자등록번호 */
 	interface BusinessView {
 		String getBusinessName();

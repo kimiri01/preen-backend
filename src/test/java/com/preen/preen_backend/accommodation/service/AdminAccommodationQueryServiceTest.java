@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
@@ -30,14 +31,18 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.preen.preen_backend.accommodation.entity.Accommodation;
 import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
 import com.preen.preen_backend.accommodation.entity.AccommodationCategory;
+import com.preen.preen_backend.accommodation.entity.AccommodationStatusHistory;
 import com.preen.preen_backend.accommodation.entity.RefundPolicy;
 import com.preen.preen_backend.accommodation.entity.Region;
 import com.preen.preen_backend.accommodation.entity.Room;
+import com.preen.preen_backend.accommodation.dto.AccommodationStatusHistoryResponse;
+import com.preen.preen_backend.accommodation.dto.AccommodationStatusHistoryResponse.ChangedByType;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationDetailResponse;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.HostAccommodationDetail;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
+import com.preen.preen_backend.accommodation.repository.AccommodationStatusHistoryRepository;
 import com.preen.preen_backend.accommodation.repository.CategoryRepository;
 import com.preen.preen_backend.accommodation.repository.HostAccountRepository;
 import com.preen.preen_backend.accommodation.repository.HostAccountRepository.BusinessNameView;
@@ -63,6 +68,8 @@ class AdminAccommodationQueryServiceTest {
 	private final RoomRepository roomRepository = mock(RoomRepository.class);
 	private final RefundPolicyRepository refundPolicyRepository = mock(RefundPolicyRepository.class);
 	private final AccommodationQueryService accommodationQueryService = mock(AccommodationQueryService.class);
+	private final AccommodationStatusHistoryRepository statusHistoryRepository =
+			mock(AccommodationStatusHistoryRepository.class);
 
 	private AdminAccommodationQueryService service;
 
@@ -70,7 +77,7 @@ class AdminAccommodationQueryServiceTest {
 	void setUp() {
 		service = new AdminAccommodationQueryService(accommodationRepository, hostAccountRepository,
 				regionRepository, categoryRepository, roomRepository, refundPolicyRepository,
-				accommodationQueryService);
+				accommodationQueryService, statusHistoryRepository);
 	}
 
 	@Test
@@ -162,6 +169,51 @@ class AdminAccommodationQueryServiceTest {
 
 		assertEquals(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND, notFound.getErrorCode());
 		assertEquals(AccommodationErrorCode.ADMIN_ONLY, forbidden.getErrorCode());
+	}
+
+	@Test
+	@DisplayName("상태 이력은 최근 것부터 주고, 바꾼 사람이 호스트·관리자·시스템 중 누구인지 가린다")
+	void returnsStatusHistoryWithChangedByType() {
+		Accommodation accommodation = accommodation(10L, 100L);
+		when(accommodationRepository.findById(10L)).thenReturn(Optional.of(accommodation));
+		when(hostAccountRepository.findHostUserId(100L)).thenReturn(Optional.of(2L));
+		AccommodationStatusHistory byAdmin = history(3L, 1L, ListingStatus.PENDING, ListingStatus.REJECTED, "사진 부족");
+		AccommodationStatusHistory byHost = history(2L, 2L, ListingStatus.DRAFT, ListingStatus.PENDING, null);
+		AccommodationStatusHistory bySystem = history(1L, null, null, ListingStatus.DRAFT, null);
+		when(statusHistoryRepository.findByAccommodationIdOrderByIdDesc(10L))
+				.thenReturn(List.of(byAdmin, byHost, bySystem));
+
+		List<AccommodationStatusHistoryResponse> result = service.getStatusHistory(ADMIN, 10L);
+
+		assertEquals(List.of(3L, 2L, 1L), result.stream().map(AccommodationStatusHistoryResponse::id).toList());
+		assertEquals(ChangedByType.ADMIN, result.get(0).changedByType());
+		assertEquals("사진 부족", result.get(0).reason());
+		assertEquals(ListingStatus.PENDING, result.get(0).previousStatus());
+		assertEquals(ListingStatus.REJECTED, result.get(0).newStatus());
+		assertEquals(ChangedByType.HOST, result.get(1).changedByType());
+		assertEquals(ChangedByType.SYSTEM, result.get(2).changedByType());
+	}
+
+	@Test
+	@DisplayName("상태 이력: 없는 숙소면 ACCOMMODATION_NOT_FOUND, ADMIN이 아니면 ADMIN_ONLY")
+	void statusHistoryErrors() {
+		when(accommodationRepository.findById(99L)).thenReturn(Optional.empty());
+
+		BusinessException notFound = assertThrows(BusinessException.class,
+				() -> service.getStatusHistory(ADMIN, 99L));
+		BusinessException forbidden = assertThrows(BusinessException.class,
+				() -> service.getStatusHistory(HOST, 99L));
+
+		assertEquals(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND, notFound.getErrorCode());
+		assertEquals(AccommodationErrorCode.ADMIN_ONLY, forbidden.getErrorCode());
+		verifyNoInteractions(statusHistoryRepository);
+	}
+
+	private static AccommodationStatusHistory history(Long id, Long changedBy, ListingStatus previous,
+			ListingStatus next, String reason) {
+		AccommodationStatusHistory history = AccommodationStatusHistory.of(10L, changedBy, previous, next, reason);
+		ReflectionTestUtils.setField(history, "createdAt", Instant.parse("2026-12-01T00:00:00Z"));
+		return withId(history, id);
 	}
 
 	private static BusinessView business(String name, String registrationNo) {

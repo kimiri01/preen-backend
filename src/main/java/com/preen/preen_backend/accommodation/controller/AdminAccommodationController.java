@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
+import com.preen.preen_backend.accommodation.dto.AccommodationStatusHistoryResponse;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationDetailResponse;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.ListingStatusResponse;
@@ -48,6 +51,14 @@ public class AdminAccommodationController {
 			@AuthenticationPrincipal AuthenticatedUser user,
 			@PathVariable("id") Long id) {
 		return ApiResponse.ok(adminAccommodationQueryService.getDetail(user, id));
+	}
+
+	/** GET /api/admin/accommodations/{id}/status-history : 판매 상태 변경 이력 (최근 것부터) */
+	@GetMapping("/{id:\\d+}/status-history")
+	public ApiResponse<List<AccommodationStatusHistoryResponse>> getStatusHistory(
+			@AuthenticationPrincipal AuthenticatedUser user,
+			@PathVariable("id") Long id) {
+		return ApiResponse.ok(adminAccommodationQueryService.getStatusHistory(user, id));
 	}
 
 	/** POST /api/admin/accommodations/{id}/approve : 승인 */

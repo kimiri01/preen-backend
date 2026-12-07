@@ -13,10 +13,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.preen.preen_backend.accommodation.entity.*;
+import com.preen.preen_backend.accommodation.dto.AccommodationStatusHistoryResponse;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationDetailResponse;
 import com.preen.preen_backend.accommodation.dto.AdminAccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
+import com.preen.preen_backend.accommodation.repository.AccommodationStatusHistoryRepository;
 import com.preen.preen_backend.accommodation.repository.CategoryRepository;
 import com.preen.preen_backend.accommodation.repository.HostAccountRepository;
 import com.preen.preen_backend.accommodation.repository.HostAccountRepository.BusinessNameView;
@@ -45,6 +47,7 @@ public class AdminAccommodationQueryService {
 	private final RoomRepository roomRepository;
 	private final RefundPolicyRepository refundPolicyRepository;
 	private final AccommodationQueryService accommodationQueryService;
+	private final AccommodationStatusHistoryRepository statusHistoryRepository;
 
 	/** 판매 상태별 숙소 목록을 오래된 등록 순으로 반환한다. ADMIN만 호출할 수 있다. */
 	public PageResponse<AdminAccommodationSummaryResponse> getAccommodations(AuthenticatedUser user,
@@ -102,6 +105,18 @@ public class AdminAccommodationQueryService {
 				.orElse(null);
 		return AdminAccommodationDetailResponse.of(accommodationQueryService.toHostDetail(accommodation, false),
 				business);
+	}
+
+	/** 숙소의 판매 상태 변경 이력을 최근 것부터 반환한다. 바꾼 사람이 호스트·관리자·시스템 중 누구인지 함께 준다. ADMIN만 호출할 수 있다. */
+	public List<AccommodationStatusHistoryResponse> getStatusHistory(AuthenticatedUser user, Long accommodationId) {
+		assertAdmin(user);
+
+		Accommodation accommodation = accommodationRepository.findById(accommodationId)
+				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND));
+		Long hostUserId = hostAccountRepository.findHostUserId(accommodation.getHostBusinessId()).orElse(null);
+		return statusHistoryRepository.findByAccommodationIdOrderByIdDesc(accommodationId).stream()
+				.map(history -> AccommodationStatusHistoryResponse.of(history, hostUserId))
+				.toList();
 	}
 
 	private static void assertAdmin(AuthenticatedUser user) {
