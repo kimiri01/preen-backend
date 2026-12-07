@@ -1,4 +1,4 @@
-package com.preen.preen_backend.accommodation.dto;
+package com.preen.preen_backend.inventory.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

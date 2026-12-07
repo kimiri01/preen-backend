@@ -18,7 +18,7 @@ import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.AmenityRepository;
 import com.preen.preen_backend.accommodation.repository.CategoryRepository;
 import com.preen.preen_backend.accommodation.repository.RegionRepository;
-import com.preen.preen_backend.accommodation.dto.RefundPolicyResponse;
+import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundPolicyResponse;
 import lombok.RequiredArgsConstructor;
 
 /**

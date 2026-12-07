@@ -6,7 +6,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import lombok.*;
 
-// 회원의 식별자, 권한과 계정 상태를 저장합니다.
+// 회원의 식별자, 권한과 계정 상태를 관리합니다.
 @Getter
 @Entity
 @Table(name = "users")
@@ -44,5 +44,12 @@ public class User extends BaseTimeEntity {
     public void withdraw(Instant withdrawnAt) {
         this.status = "WITHDRAWN";
         this.deletedAt = withdrawnAt;
+    }
+
+    // 사업자 등록을 마친 일반 회원을 호스트로 바꿉니다. 관리자(ADMIN)는 그대로 둡니다.
+    public void promoteToHost() {
+        if (role == UserRole.GUEST) {
+            role = UserRole.HOST;
+        }
     }
 }

@@ -183,7 +183,7 @@ class AccommodationCardQueryServiceTest {
 		Accommodation accommodation = Accommodation.create(100L, 1L, 1L, "숙소" + id, null, "주소", null, null,
 				LocalTime.of(15, 0), LocalTime.of(11, 0), LocalDateTime.of(2026, 11, 1, 0, 0));
 		ReflectionTestUtils.setField(accommodation, "id", id);
-		accommodation.changeListingStatus(ListingStatus.LISTED);
+		ReflectionTestUtils.setField(accommodation, "listingStatus", ListingStatus.LISTED);
 		return accommodation;
 	}
 
