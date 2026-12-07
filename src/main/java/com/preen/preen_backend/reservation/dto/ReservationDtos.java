@@ -101,7 +101,7 @@ public class ReservationDtos {
      *                      취소 요청의 응답에서는 환불 처리 전이라 null이므로 CancelResponse의 금액을 쓴다
      */
     public record ReservationResponse(
-
+            Long id,
             String reservationNo,
             Long accommodationId,
             String accommodationName,

@@ -39,10 +39,11 @@ public class ReservationController {
 
 
 
-    @GetMapping("/api/reservations/{reservationNo}")
+    /** 내 예약 상세. 예약 ID(숫자)로 조회한다. */
+    @GetMapping("/api/reservations/{reservationId:\\d+}")
     public ApiResponse<ReservationResponse> getDetail(@AuthenticationPrincipal AuthenticatedUser  authUser,
-                                                      @PathVariable String reservationNo) {
-        return ApiResponse.ok(reservationService.getDetail(authUser.userId(), reservationNo));
+                                                      @PathVariable("reservationId") Long reservationId) {
+        return ApiResponse.ok(reservationService.getDetail(authUser.userId(), reservationId));
     }
 
 

@@ -2,6 +2,7 @@ package com.preen.preen_backend.reservation.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -16,6 +17,7 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +27,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.mockito.Spy;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -32,15 +35,21 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.response.PageResponse;
+import com.preen.preen_backend.payment.service.PaymentQueryService;
 import com.preen.preen_backend.reservation.domain.Reservation;
 import com.preen.preen_backend.reservation.domain.Reservation.Status;
+import com.preen.preen_backend.reservation.dto.ReservationDtos.ReservationResponse;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.ReservationSummaryResponse;
+import com.preen.preen_backend.reservation.exception.ReservationErrorCode;
 import com.preen.preen_backend.reservation.repository.ReservationPriceItemRepository;
 import com.preen.preen_backend.reservation.repository.ReservationRepository;
 
+import tools.jackson.databind.ObjectMapper;
+
 /**
- * 내 예약 목록(ReservationService.getMine) 단위 테스트.
+ * 내 예약 목록(getMine)·상세(getDetail) 단위 테스트.
  * DB 없이 Repository·숙소 서비스를 가짜(mock)로 바꿔서, 목록 응답을 가볍게 만들고
  * 객실·숙소·숙소 사진을 예약마다가 아니라 한 번에 조회하는지 검사합니다.
  */
@@ -52,6 +61,8 @@ class ReservationServiceTest {
     @Mock private ReservationPriceItemRepository priceItemRepository;
     @Mock private AccommodationQueryService accommodationQueryService;
     @Mock private RefundInfoProvider refundInfoProvider;
+    @Mock private PaymentQueryService paymentQueryService;
+    @Spy private ObjectMapper objectMapper = new ObjectMapper();
 
     // 목록 조회에 쓰지 않는 나머지 의존성(재고·이벤트·트랜잭션 등) 자리에는 null이 들어갑니다.
     @InjectMocks private ReservationService service;
@@ -119,6 +130,42 @@ class ReservationServiceTest {
 
         assertEquals(0, result.totalElements());
         verify(reservationRepository, never()).findByUserId(any(), any());
+    }
+
+    @Test
+    @DisplayName("예약 상세는 예약 ID로 조회하고, 응답에 예약 ID와 예약번호를 함께 준다")
+    void getDetailFindsByReservationId() {
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation(1L, 100L, "R-1")));
+        when(accommodationQueryService.getRoomInfo(100L)).thenReturn(roomInfo(100L, 10L, "제주 숙소", "오션뷰"));
+        when(paymentQueryService.findLatestPaidAt(1L)).thenReturn(Optional.empty());
+        when(priceItemRepository.findByReservationIdInOrderByIdAsc(List.of(1L))).thenReturn(List.of());
+        when(refundInfoProvider.findByReservationIds(List.of(1L))).thenReturn(Map.of());
+
+        ReservationResponse response = service.getDetail(USER_ID, 1L);
+
+        assertEquals(1L, response.id());
+        assertEquals("R-1", response.reservationNo());
+        assertEquals(10L, response.accommodationId());
+    }
+
+    @Test
+    @DisplayName("남의 예약 상세는 없는 예약으로 응답한다")
+    void getDetailHidesOtherUsersReservation() {
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation(1L, 100L, "R-1")));
+
+        BusinessException exception = assertThrows(BusinessException.class, () -> service.getDetail(99L, 1L));
+
+        assertEquals(ReservationErrorCode.RESERVATION_NOT_FOUND, exception.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("없는 예약 ID면 RESERVATION_NOT_FOUND")
+    void getDetailThrowsWhenReservationMissing() {
+        when(reservationRepository.findById(1L)).thenReturn(Optional.empty());
+
+        BusinessException exception = assertThrows(BusinessException.class, () -> service.getDetail(USER_ID, 1L));
+
+        assertEquals(ReservationErrorCode.RESERVATION_NOT_FOUND, exception.getErrorCode());
     }
 
     // ===== 테스트용 데이터 만들기 =====

@@ -146,8 +146,8 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
 
         /** 본인 예약만 볼 수 있다. 남의 예약은 없는 예약으로 응답한다. 환불 내역이 있으면 함께 준다. */
         @Transactional(readOnly = true)
-        public ReservationResponse getDetail(Long userId, String reservationNo) {
-            Reservation reservation = reservationRepository.findByReservationNo(reservationNo)
+        public ReservationResponse getDetail(Long userId, Long reservationId) {
+            Reservation reservation = reservationRepository.findById(reservationId)
                     .filter(r -> r.getUserId().equals(userId))
                     .orElseThrow(() -> new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND));
             return toResponse(reservation);
@@ -337,7 +337,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             } catch (JacksonException e) {
                 policy = null;
             }
-            return new ReservationResponse( r.getReservationNo(), room.accommodationId(),
+            return new ReservationResponse(r.getId(), r.getReservationNo(), room.accommodationId(),
                     room.accommodationName(), room.roomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(),
                     r.getGuestCount(), r.getGuestName(), r.getGuestPhone(), r.getTotalPrice(), r.getStatus().name(),
                     r.getHoldExpiresAt(), r.getCancelledAt(), r.getCreatedAt(), approvedAt,
