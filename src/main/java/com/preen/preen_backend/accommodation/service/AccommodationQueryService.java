@@ -80,6 +80,13 @@ public class AccommodationQueryService {
 				.toList();
 	}
 
+	/** 편의시설 목록을 등록 순서(id)대로 돌려준다. 호스트가 숙소를 등록·수정할 때 고르는 선택지다. */
+	public List<AmenityResponse> getAmenities() {
+		return amenityRepository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
+				.map(amenity -> new AmenityResponse(amenity.getId(), amenity.getName()))
+				.toList();
+	}
+
 	/**
 	 * 공개(LISTED) 숙소를 최근 등록순으로 조회합니다.
 	 * keyword, categoryId, regionId, guestCount는 없으면(null) 해당 조건을 적용하지 않습니다.
