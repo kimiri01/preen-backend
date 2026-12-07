@@ -5,7 +5,8 @@ import com.preen.preen_backend.host.entity.HostBusiness;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 /** host 요청·응답 모음. */
 public class HostDtos {
@@ -23,13 +24,16 @@ public class HostDtos {
             String businessName,
             String businessRegistrationNo,
             String approvalStatus,
-            LocalDateTime createdAt
+            OffsetDateTime createdAt
     ) {
+
+        /** 응답의 시각은 한국 시간(+09:00)을 붙여 보낸다. */
+        private static final ZoneOffset KST = ZoneOffset.ofHours(9);
 
         public static BusinessResponse from(HostBusiness business) {
             return new BusinessResponse(business.getId(), business.getBusinessName(),
                     business.getBusinessRegistrationNo(), business.getApprovalStatus().name(),
-                    business.getCreatedAt());
+                    business.getCreatedAt() == null ? null : business.getCreatedAt().atOffset(KST));
         }
     }
     /**

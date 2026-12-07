@@ -10,6 +10,7 @@ import com.preen.preen_backend.payment.service.PaymentQueryService;
 import com.preen.preen_backend.reservation.entity.ReservationPriceItem;
 import com.preen.preen_backend.reservation.entity.ReservationPriceItem.ItemType;
 import com.preen.preen_backend.reservation.entity.ReservationStatusHistory;
+import com.preen.preen_backend.reservation.dto.ReservationDtos;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.*;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -186,7 +187,8 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
                     room.accommodationId(), room.accommodationName(),
                     r.getRoomId(), room.roomName(),
                     r.getCheckIn(), r.getCheckOut(), r.getGuestCount(), r.getGuestName(), r.getGuestPhone(),
-                    r.getTotalPrice(), r.getStatus().name(), r.getCancelledAt(), r.getCreatedAt(),
+                    r.getTotalPrice(), r.getStatus().name(), ReservationDtos.toKst(r.getCancelledAt()),
+                    ReservationDtos.toKst(r.getCreatedAt()),
                     items, refund);
 
         }
@@ -313,7 +315,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
                         r.getGuestName(),
                         r.getTotalPrice(),
                         r.getStatus().name(),
-                        r.getHoldExpiresAt()
+                        ReservationDtos.toKst(r.getHoldExpiresAt())
                 );
             });
         }
@@ -342,7 +344,8 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             return new ReservationResponse(r.getId(), r.getReservationNo(), room.accommodationId(),
                     room.accommodationName(), room.roomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(),
                     r.getGuestCount(), r.getGuestName(), r.getGuestPhone(), r.getTotalPrice(), r.getStatus().name(),
-                    r.getHoldExpiresAt(), r.getCancelledAt(), r.getCreatedAt(), approvedAt,
+                    ReservationDtos.toKst(r.getHoldExpiresAt()), ReservationDtos.toKst(r.getCancelledAt()),
+                    ReservationDtos.toKst(r.getCreatedAt()), ReservationDtos.toKst(approvedAt),
                     items.stream().map(i -> new PriceItemResponse(i.getItemType().name(), i.getName(), i.getAmount()))
                             .toList(),
                     policy, refund);

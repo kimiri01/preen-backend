@@ -1,6 +1,7 @@
 package com.preen.preen_backend.accommodation.dto;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 import com.preen.preen_backend.accommodation.entity.*;
 
@@ -15,7 +16,10 @@ public record AdminAccommodationSummaryResponse(
 		Accommodation.ListingStatus listingStatus,
 		long roomCount,
 		boolean hasRefundPolicy,
-		LocalDateTime createdAt) {
+		OffsetDateTime createdAt) {
+
+	/** 응답의 시각은 한국 시간(+09:00)을 붙여 보낸다. */
+	private static final ZoneOffset KST = ZoneOffset.ofHours(9);
 
 	public static AdminAccommodationSummaryResponse of(Accommodation accommodation, String businessName,
 			String regionName, String categoryName, long roomCount, boolean hasRefundPolicy) {
@@ -28,6 +32,6 @@ public record AdminAccommodationSummaryResponse(
 				accommodation.getListingStatus(),
 				roomCount,
 				hasRefundPolicy,
-				accommodation.getCreatedAt());
+				accommodation.getCreatedAt() == null ? null : accommodation.getCreatedAt().atOffset(KST));
 	}
 }

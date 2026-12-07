@@ -130,6 +130,24 @@ public record ReservationResponse(Long id, String accommodationName, LocalDate c
 }
 ```
 
+### 날짜와 시각 (한국 시간 기준)
+
+- 현재 시각·날짜는 한국 시간으로 만든다: `LocalDateTime.now(KST)`, `LocalDate.now(KST)` (`KST = ZoneId.of("Asia/Seoul")`). 서버 시작 시 JVM 기본 시간대도 `Asia/Seoul`로 고정하지만(`PreenBackendApplication`), 배포 서버가 UTC여도 어긋나지 않도록 코드에서도 시간대를 명시한다.
+- 응답 DTO의 시각은 `OffsetDateTime`으로 `+09:00`을 붙여 보낸다 (예: `2026-12-07T12:15:00+09:00`). Entity의 `LocalDateTime`은 `atOffset(ZoneOffset.ofHours(9))`로 바꾼다 (본보기: `ReservationDtos.toKst`).
+- 날짜만 있는 값(체크인·체크아웃 등)은 `LocalDate`(`2026-12-07`) 그대로 보낸다.
+- `BaseCreatedEntity`의 `createdAt`(`Instant`)은 UTC(`...Z`)로 나간다. 프론트 `formatDateTime`이 `+09:00`·`Z`·시간대 없는 값을 모두 한국 시간으로 보여 주므로 그대로 보내도 된다.
+
+```java
+// 예시 코드
+public record ReservationResponse(Long id, OffsetDateTime createdAt) {
+    private static final ZoneOffset KST = ZoneOffset.ofHours(9);
+
+    public static ReservationResponse of(Reservation reservation) {
+        return new ReservationResponse(reservation.getId(), reservation.getCreatedAt().atOffset(KST));
+    }
+}
+```
+
 ### 상태값은 enum으로
 
 - 정해진 몇 가지 값(상태, 역할, 종류)은 `String`이 아니라 `enum`으로 만든다. 그 Entity만 쓰면 Entity 안에, 여러 기능이 같이 쓰면 따로 파일로 만든다.
