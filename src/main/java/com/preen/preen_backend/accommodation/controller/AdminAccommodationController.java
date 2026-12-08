@@ -18,7 +18,7 @@ import com.preen.preen_backend.accommodation.dto.AdminAccommodationSummaryRespon
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.ListingStatusResponse;
 import com.preen.preen_backend.accommodation.dto.ListingStatusReasonRequest;
 import com.preen.preen_backend.accommodation.service.AdminAccommodationQueryService;
-import com.preen.preen_backend.accommodation.service.AdminAccommodationService;
+import com.preen.preen_backend.accommodation.service.AdminAccommodationCommandService;
 import com.preen.preen_backend.common.response.ApiResponse;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.common.security.AuthenticatedUser;
@@ -33,7 +33,7 @@ import lombok.RequiredArgsConstructor;
 public class AdminAccommodationController {
 
 	private final AdminAccommodationQueryService adminAccommodationQueryService;
-	private final AdminAccommodationService adminAccommodationService;
+	private final AdminAccommodationCommandService adminAccommodationCommandService;
 
 	/** GET /api/admin/accommodations : 판매 상태별(기본 PENDING) 숙소 목록 */
 	@GetMapping
@@ -65,27 +65,27 @@ public class AdminAccommodationController {
 	@PostMapping("/{id}/approve")
 	public ApiResponse<ListingStatusResponse> approve(@AuthenticationPrincipal AuthenticatedUser user,
 			@PathVariable Long id) {
-		return ApiResponse.ok(adminAccommodationService.approve(user.userId(), id));
+		return ApiResponse.ok(adminAccommodationCommandService.approve(user.userId(), id));
 	}
 
 	/** POST /api/admin/accommodations/{id}/reject : 반려. 본문의 사유를 호스트에게 보여 준다. */
 	@PostMapping("/{id}/reject")
 	public ApiResponse<ListingStatusResponse> reject(@AuthenticationPrincipal AuthenticatedUser user,
 			@PathVariable Long id, @Valid @RequestBody ListingStatusReasonRequest request) {
-		return ApiResponse.ok(adminAccommodationService.reject(user.userId(), id, request.reason()));
+		return ApiResponse.ok(adminAccommodationCommandService.reject(user.userId(), id, request.reason()));
 	}
 
 	/** POST /api/admin/accommodations/{id}/suspend : 정지. 본문의 사유를 호스트에게 보여 준다. */
 	@PostMapping("/{id}/suspend")
 	public ApiResponse<ListingStatusResponse> suspend(@AuthenticationPrincipal AuthenticatedUser user,
 			@PathVariable Long id, @Valid @RequestBody ListingStatusReasonRequest request) {
-		return ApiResponse.ok(adminAccommodationService.suspend(user.userId(), id, request.reason()));
+		return ApiResponse.ok(adminAccommodationCommandService.suspend(user.userId(), id, request.reason()));
 	}
 
 	/** POST /api/admin/accommodations/{id}/unsuspend : 정지 해제 */
 	@PostMapping("/{id}/unsuspend")
 	public ApiResponse<ListingStatusResponse> unsuspend(@AuthenticationPrincipal AuthenticatedUser user,
 			@PathVariable Long id) {
-		return ApiResponse.ok(adminAccommodationService.unsuspend(user.userId(), id));
+		return ApiResponse.ok(adminAccommodationCommandService.unsuspend(user.userId(), id));
 	}
 }
