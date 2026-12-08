@@ -1,3 +1,4 @@
+
 package com.preen.preen_backend.auth.service;
 
 import com.preen.preen_backend.auth.entity.User;
@@ -32,31 +33,46 @@ public class LoginAccountService {
     @Transactional(noRollbackFor = LoginRejectedException.class)
     public User authenticate(String email, String password) {
         String emailHash = hashes.hash(EmailUtil.normalize(email));
+
         Long userId = personalInfo.findByEmailHash(emailHash)
                 .map(UserPersonalInfo::getUserId)
                 .orElseThrow(LoginAccountService::invalidCredentials);
-        User user = users.findById(userId)
-                .filter(User::isActive)
-                .orElseThrow(LoginAccountService::invalidCredentials);
+
+        // 회원 탈퇴와 동일한 인증 정보 행을 먼저 잠급니다.
         UserCredentials accountCredentials = credentials.findForUpdate(userId)
                 .orElseThrow(LoginAccountService::invalidCredentials);
+
+        // 잠금 획득 후 회원의 활성 상태를 확인합니다.
+        User user = users.findActiveForUpdate(userId)
+                .filter(User::isActive)
+                .orElseThrow(LoginAccountService::invalidCredentials);
+
         Instant now = clock.instant();
+
         if (accountCredentials.isLoginLocked(now)) {
             throw new LoginRejectedException(AuthErrorCode.ACCOUNT_LOCKED);
         }
+
         if (accountCredentials.getLockedUntil() != null) {
             accountCredentials.clearLoginFailures();
         }
 
-        if (!passwordEncoder.matches(password, accountCredentials.getPasswordHash())) {
+        if (!passwordEncoder.matches(
+                password, accountCredentials.getPasswordHash())) {
+
             Instant failedAt = clock.instant();
+
             accountCredentials.recordLoginFailure(failedAt);
+
             AuthErrorCode error = accountCredentials.isLoginLocked(failedAt)
-                    ? AuthErrorCode.ACCOUNT_LOCKED : AuthErrorCode.INVALID_CREDENTIALS;
+                    ? AuthErrorCode.ACCOUNT_LOCKED
+                    : AuthErrorCode.INVALID_CREDENTIALS;
+
             throw new LoginRejectedException(error);
         }
 
         accountCredentials.clearLoginFailures();
+
         return user;
     }
 
