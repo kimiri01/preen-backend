@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Set;
 
 
-/** 호스트의 숙소·객실·환불정책 관리와 조회. 모든 요청은 본인 소유인지 먼저 검사한다. */
+/** 호스트의 숙소·객실·환불정책 등록·수정과 공개 상태 변경. 모든 요청은 본인 소유인지 먼저 검사한다. */
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -130,27 +130,6 @@ public class HostAccommodationService {
             throw new BusinessException(AccommodationErrorCode.NOT_READY_TO_LIST);
         }
     }
-
-    // ---------- 조회 ----------
-
-    /**
-     * 내 숙소 목록. DRAFT·LISTED·HIDDEN 모두.
-     */
-    @Transactional(readOnly = true)
-    public List<HostAccommodationSummary> getMine(Long userId) {
-        return hostAccommodationQueryService.getHostSummaries(hostService.getBusinessOf(userId).businessId());
-    }
-
-
-    /**
-     * 내 숙소 상세. 공개 상태와 관계없이 조회하고, 판매 중지 객실도 포함한다.
-     */
-    @Transactional(readOnly = true)
-    public HostAccommodationDetail getMyDetail(Long userId, Long accommodationId) {
-        return hostAccommodationQueryService.toHostDetail(loadOwned(accommodationId, userId), false);
-    }
-
-
 
     // ------------객실---------------
 

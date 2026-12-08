@@ -3,6 +3,7 @@ package com.preen.preen_backend.accommodation.controller;
 
 
 import com.preen.preen_backend.accommodation.service.HostAccommodationService;
+import com.preen.preen_backend.accommodation.service.HostAccommodationQueryService;
 import com.preen.preen_backend.common.response.ApiResponse;
 import com.preen.preen_backend.common.security.AuthenticatedUser;
 import jakarta.validation.Valid;
@@ -19,6 +20,7 @@ import com.preen.preen_backend.accommodation.dto.RefundDtos.*;
 public class HostAccommodationController {
 
     private final HostAccommodationService hostAccommodationService;
+    private final HostAccommodationQueryService hostAccommodationQueryService;
 
 
     @PostMapping
@@ -32,7 +34,7 @@ public class HostAccommodationController {
      */
     @GetMapping
     public ApiResponse<List<HostAccommodationSummary>> getMine(@AuthenticationPrincipal AuthenticatedUser authUser) {
-        return ApiResponse.ok(hostAccommodationService.getMine(authUser.userId()));
+        return ApiResponse.ok(hostAccommodationQueryService.getMine(authUser.userId()));
     }
 
 
@@ -42,7 +44,7 @@ public class HostAccommodationController {
     @GetMapping("/{id}")
     public ApiResponse<HostAccommodationDetail> getMyDetail(@AuthenticationPrincipal AuthenticatedUser authUser,
                                                             @PathVariable Long id) {
-        return ApiResponse.ok(hostAccommodationService.getMyDetail(authUser.userId(), id));
+        return ApiResponse.ok(hostAccommodationQueryService.getMyDetail(authUser.userId(), id));
     }
 
 

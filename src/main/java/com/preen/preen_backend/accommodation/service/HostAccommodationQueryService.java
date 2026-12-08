@@ -23,6 +23,7 @@ import com.preen.preen_backend.accommodation.entity.RefundPolicy;
 import com.preen.preen_backend.accommodation.entity.Region;
 import com.preen.preen_backend.accommodation.entity.Room;
 import com.preen.preen_backend.accommodation.entity.RoomImage;
+import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.accommodation.repository.AccommodationAmenityRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
@@ -33,6 +34,8 @@ import com.preen.preen_backend.accommodation.repository.RefundPolicyRepository;
 import com.preen.preen_backend.accommodation.repository.RegionRepository;
 import com.preen.preen_backend.accommodation.repository.RoomImageRepository;
 import com.preen.preen_backend.accommodation.repository.RoomRepository;
+import com.preen.preen_backend.common.exception.BusinessException;
+import com.preen.preen_backend.host.service.HostService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +58,24 @@ public class HostAccommodationQueryService {
 	private final AccommodationStatusHistoryRepository accommodationStatusHistoryRepository;
 	private final AccommodationQueryService accommodationQueryService;
 	private final RefundPolicyQueryService refundPolicyQueryService;
+	private final HostService hostService;
+
+	/** 로그인한 호스트의 내 숙소 목록. DRAFT·LISTED·HIDDEN 모두. */
+	public List<HostAccommodationSummary> getMine(Long userId) {
+		return getHostSummaries(hostService.getBusinessOf(userId).businessId());
+	}
+
+	/** 로그인한 호스트의 내 숙소 상세. 공개 상태와 관계없이 조회하고, 판매 중지 객실도 포함한다. */
+	public HostAccommodationDetail getMyDetail(Long userId, Long accommodationId) {
+		Accommodation accommodation = accommodationRepository.findById(accommodationId)
+				.orElseThrow(() -> new BusinessException(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND));
+		Long myBusinessId = hostService.getBusinessOf(userId).businessId();
+		boolean isOwner = myBusinessId.equals(accommodation.getHostBusinessId());
+		if (!isOwner) {
+			throw new BusinessException(AccommodationErrorCode.NOT_OWNER);
+		}
+		return toHostDetail(accommodation, false);
+	}
 
 	/** 호스트의 내 숙소 목록. 공개 상태와 관계없이 모두, 최근 등록순. */
 	public List<HostAccommodationSummary> getHostSummaries(Long hostBusinessId) {
