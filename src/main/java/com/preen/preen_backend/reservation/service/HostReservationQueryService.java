@@ -2,6 +2,7 @@ package com.preen.preen_backend.reservation.service;
 
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.HostReservationDetail;
@@ -28,6 +29,7 @@ public class HostReservationQueryService {
     private final ReservationRepository reservationRepository;
     private final ReservationPriceItemRepository priceItemRepository;
     private final AccommodationQueryService accommodationQueryService;
+    private final RoomQueryService roomQueryService;
     private final RefundInfoProvider refundInfoProvider;
 
     /** 호스트 본인 숙소의 예약 목록. 숙소·상태·체크인 기간으로 거른다. */
@@ -44,7 +46,7 @@ public class HostReservationQueryService {
 
         Page<Reservation> reservations = reservationRepository.searchForHost(
                 roomIds, search.status(), search.from(), search.to(), ReservationQueryService.pageable(page, size));
-        Map<Long, RoomInfo> rooms = accommodationQueryService.getRoomInfos(
+        Map<Long, RoomInfo> rooms = roomQueryService.getRoomInfos(
                 reservations.stream().map(Reservation::getRoomId).distinct().toList());
         return PageResponse.of(reservations, r -> HostReservationSummary.of(r, rooms.get(r.getRoomId())));
     }
@@ -55,7 +57,7 @@ public class HostReservationQueryService {
         Reservation r = reservationRepository.findByReservationNo(reservationNo)
                 .orElseThrow(() -> new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND));
 
-        RoomInfo room = accommodationQueryService.getRoomInfo(r.getRoomId());
+        RoomInfo room = roomQueryService.getRoomInfo(r.getRoomId());
 
         // 남의 숙소 예약은 없는 예약으로 응답한다.
         boolean isOwner = accommodationQueryService.isOwnedBy(room.accommodationId(), hostUserId);

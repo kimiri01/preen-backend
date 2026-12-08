@@ -4,6 +4,7 @@ import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundPolicyResponse
 import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundRule;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.auth.service.UserProfileQueryService;
 import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
 import com.preen.preen_backend.common.exception.BusinessException;
@@ -52,6 +53,7 @@ public class ReservationCommandService {
     private final ReservationStatusHistoryRepository historyRepository;
     private final UserProfileQueryService userProfileQueryService;
     private final AccommodationQueryService accommodationQueryService;
+    private final RoomQueryService roomQueryService;
     private final InventoryService inventoryService;
     private final PaymentRefunder paymentRefunder;
     private final ReservationQueryService reservationQueryService;
@@ -79,7 +81,7 @@ public class ReservationCommandService {
         if (!isAdult(me.birthDate(), today)) {
             throw new BusinessException(ReservationErrorCode.ADULT_ONLY);
         }
-        RoomInfo room = accommodationQueryService.getRoomInfo(request.roomId());
+        RoomInfo room = roomQueryService.getRoomInfo(request.roomId());
         if (accommodationQueryService.isOwnedBy(room.accommodationId(), userId)) {
             throw new BusinessException(ReservationErrorCode.SELF_RESERVATION_NOT_ALLOWED);
         }

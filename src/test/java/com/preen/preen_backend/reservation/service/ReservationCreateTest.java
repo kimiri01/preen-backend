@@ -12,6 +12,7 @@ import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundPolicyResponse
 import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundRule;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.auth.service.UserProfileQueryService;
 import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
 import com.preen.preen_backend.common.exception.BusinessException;
@@ -58,6 +59,7 @@ class ReservationCreateTest {
     @Mock private ReservationStatusHistoryRepository historyRepository;
     @Mock private UserProfileQueryService userProfileQueryService;
     @Mock private AccommodationQueryService accommodationQueryService;
+    @Mock private RoomQueryService roomQueryService;
     @Mock private InventoryService inventoryService;
     @Mock private PaymentRefunder paymentRefunder;
     @Mock private RefundInfoProvider refundInfoProvider;
@@ -71,15 +73,16 @@ class ReservationCreateTest {
         ObjectMapper objectMapper = JsonMapper.builder().build();
         // 생성 응답은 상세 조회와 같은 변환을 쓰므로 진짜 ReservationQueryService에 가짜 의존성을 넣는다.
         ReservationQueryService queryService = new ReservationQueryService(reservationRepository,
-                priceItemRepository, accommodationQueryService, refundInfoProvider, paidAtProvider, objectMapper);
+                priceItemRepository, roomQueryService, refundInfoProvider, paidAtProvider, objectMapper);
         service = new ReservationCommandService(reservationRepository, priceItemRepository, historyRepository,
-                userProfileQueryService, accommodationQueryService, inventoryService, paymentRefunder, queryService,
+                userProfileQueryService, accommodationQueryService, roomQueryService,
+                inventoryService, paymentRefunder, queryService,
                 new ReservationProperties(Duration.ofMinutes(10)), objectMapper);
 
         // 기본값: 성인 회원, 판매 중인 남의 숙소 객실(기준 2명, 최대 4명, 1인 추가 2만 원), 환불정책 있음
         when(userProfileQueryService.findProfile(USER_ID))
                 .thenReturn(Optional.of(new UserProfile("홍길동", "010-1111-2222", LocalDate.of(1990, 1, 1))));
-        when(accommodationQueryService.getRoomInfo(ROOM_ID)).thenReturn(room(true));
+        when(roomQueryService.getRoomInfo(ROOM_ID)).thenReturn(room(true));
         when(accommodationQueryService.isOwnedBy(ACCOMMODATION_ID, USER_ID)).thenReturn(false);
         when(accommodationQueryService.getActiveRefundPolicy(ACCOMMODATION_ID)).thenReturn(Optional.of(
                 new RefundPolicyResponse(1L, "v1", "환불 규정", List.of(new RefundRule(0, BigDecimal.ZERO)))));
@@ -131,7 +134,7 @@ class ReservationCreateTest {
     @Test
     @DisplayName("판매하지 않는 객실은 ROOM_NOT_AVAILABLE")
     void roomNotAvailable() {
-        when(accommodationQueryService.getRoomInfo(ROOM_ID)).thenReturn(room(false));
+        when(roomQueryService.getRoomInfo(ROOM_ID)).thenReturn(room(false));
 
         assertError(ReservationErrorCode.ROOM_NOT_AVAILABLE, request(CHECK_IN, CHECK_OUT, 2));
     }

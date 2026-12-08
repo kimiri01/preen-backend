@@ -1,7 +1,7 @@
 package com.preen.preen_backend.reservation.service;
 
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
-import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.RefundInfo;
@@ -35,7 +35,7 @@ public class ReservationQueryService {
 
     private final ReservationRepository reservationRepository;
     private final ReservationPriceItemRepository priceItemRepository;
-    private final AccommodationQueryService accommodationQueryService;
+    private final RoomQueryService roomQueryService;
     private final RefundInfoProvider refundInfoProvider;
     private final PaidAtProvider paidAtProvider;
     private final ObjectMapper objectMapper;
@@ -65,7 +65,7 @@ public class ReservationQueryService {
                 .orElse(null);
         return toResponse(reservation,
                 priceItemRepository.findByReservationIdInOrderByIdAsc(List.of(reservationId)),
-                accommodationQueryService.getRoomInfo(reservation.getRoomId()),
+                roomQueryService.getRoomInfo(reservation.getRoomId()),
                 refundInfoProvider.findByReservationIds(List.of(reservationId)).get(reservationId),
                 approvedAt);
     }
@@ -96,8 +96,8 @@ public class ReservationQueryService {
         List<Long> roomIds = page.getContent().stream()
                 .map(Reservation::getRoomId)
                 .distinct().toList();
-        Map<Long, RoomInfo> rooms = accommodationQueryService.getRoomInfos(roomIds);
-        Map<Long, String> images = accommodationQueryService.getMainImageUrls(
+        Map<Long, RoomInfo> rooms = roomQueryService.getRoomInfos(roomIds);
+        Map<Long, String> images = roomQueryService.getMainImageUrls(
                 rooms.values().stream().map(RoomInfo::accommodationId).distinct().toList());
 
         return PageResponse.of(page, r -> {

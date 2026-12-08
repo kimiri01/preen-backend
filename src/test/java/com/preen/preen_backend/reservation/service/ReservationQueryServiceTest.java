@@ -36,7 +36,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
-import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.reservation.entity.Reservation;
@@ -60,7 +60,7 @@ class ReservationQueryServiceTest {
 
     @Mock private ReservationRepository reservationRepository;
     @Mock private ReservationPriceItemRepository priceItemRepository;
-    @Mock private AccommodationQueryService accommodationQueryService;
+    @Mock private RoomQueryService roomQueryService;
     @Mock private RefundInfoProvider refundInfoProvider;
     @Mock private PaidAtProvider paidAtProvider;
     @Spy private ObjectMapper objectMapper = new ObjectMapper();
@@ -81,11 +81,11 @@ class ReservationQueryServiceTest {
         Reservation third = reservation(102L, 2L, "R0003");
         when(reservationRepository.findByUserId(eq(USER_ID), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(first, second, third), PageRequest.of(0, 20), 3));
-        when(accommodationQueryService.getRoomInfos(List.of(1L, 2L))).thenReturn(Map.of(
+        when(roomQueryService.getRoomInfos(List.of(1L, 2L))).thenReturn(Map.of(
                 1L, roomInfo(1L, 10L, "제주 스테이", "오션뷰"),
                 2L, roomInfo(2L, 11L, "부산 스테이", "가든")));
         // 10번 숙소만 사진이 있다
-        when(accommodationQueryService.getMainImageUrls(any())).thenReturn(Map.of(10L, "jeju.jpg"));
+        when(roomQueryService.getMainImageUrls(any())).thenReturn(Map.of(10L, "jeju.jpg"));
 
         // when
         PageResponse<ReservationSummaryResponse> result = service.getMine(USER_ID, null, 0, 20);
@@ -108,12 +108,12 @@ class ReservationQueryServiceTest {
         assertNull(busan.accommodationImageUrl()); // 사진 없는 숙소는 null (프론트가 기본 이미지로 표시)
 
         // 객실 ID는 중복 없이 한 번에 넘기고, 예약마다 조회(getRoomInfo)하지 않는다
-        verify(accommodationQueryService, times(1)).getRoomInfos(List.of(1L, 2L));
-        verify(accommodationQueryService, never()).getRoomInfo(any());
+        verify(roomQueryService, times(1)).getRoomInfos(List.of(1L, 2L));
+        verify(roomQueryService, never()).getRoomInfo(any());
         // 숙소 사진도 숙소 ID를 중복 없이 모아 한 번만 조회한다
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Collection<Long>> accommodationIds = ArgumentCaptor.forClass(Collection.class);
-        verify(accommodationQueryService, times(1)).getMainImageUrls(accommodationIds.capture());
+        verify(roomQueryService, times(1)).getMainImageUrls(accommodationIds.capture());
         assertEquals(2, accommodationIds.getValue().size());
         assertEquals(Set.of(10L, 11L), Set.copyOf(accommodationIds.getValue()));
         // 목록에서 안 쓰는 요금 항목·환불 내역은 조회하지 않는다
@@ -136,7 +136,7 @@ class ReservationQueryServiceTest {
     @DisplayName("예약 상세는 예약 ID로 조회하고, 응답에 예약 ID와 예약번호를 함께 준다")
     void getDetailFindsByReservationId() {
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation(1L, 100L, "R-1")));
-        when(accommodationQueryService.getRoomInfo(100L)).thenReturn(roomInfo(100L, 10L, "제주 숙소", "오션뷰"));
+        when(roomQueryService.getRoomInfo(100L)).thenReturn(roomInfo(100L, 10L, "제주 숙소", "오션뷰"));
         when(paidAtProvider.findLatestPaidAt(1L)).thenReturn(Optional.empty());
         when(priceItemRepository.findByReservationIdInOrderByIdAsc(List.of(1L))).thenReturn(List.of());
         when(refundInfoProvider.findByReservationIds(List.of(1L))).thenReturn(Map.of());
@@ -152,7 +152,7 @@ class ReservationQueryServiceTest {
     @DisplayName("예약 상세의 결제 승인 시각은 PaidAtProvider가 준 시각을 한국 시간(+09:00)으로 담는다")
     void getDetailFillsApprovedAtFromPaidAtProvider() {
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation(1L, 100L, "R-1")));
-        when(accommodationQueryService.getRoomInfo(100L)).thenReturn(roomInfo(100L, 10L, "제주 숙소", "오션뷰"));
+        when(roomQueryService.getRoomInfo(100L)).thenReturn(roomInfo(100L, 10L, "제주 숙소", "오션뷰"));
         when(paidAtProvider.findLatestPaidAt(1L)).thenReturn(Optional.of(LocalDateTime.of(2026, 12, 7, 12, 15)));
         when(priceItemRepository.findByReservationIdInOrderByIdAsc(List.of(1L))).thenReturn(List.of());
         when(refundInfoProvider.findByReservationIds(List.of(1L))).thenReturn(Map.of());

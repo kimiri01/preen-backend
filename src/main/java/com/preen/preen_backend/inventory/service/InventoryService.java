@@ -2,6 +2,7 @@ package com.preen.preen_backend.inventory.service;
 
 
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.inventory.entity.RoomInventory;
@@ -47,6 +48,7 @@ public class InventoryService {
     private final InventoryHoldRepository holdRepository;
     private final RoomInventoryRepository inventoryRepository;
     private final AccommodationQueryService accommodationQueryService;
+    private final RoomQueryService roomQueryService;
     private final InventoryProperties properties;
 
     // ---------- 다른 feature용: 선점·확정·해제 (모두 예약 ID 기준) ----------
@@ -165,7 +167,7 @@ public class InventoryService {
         LocalDate start = request.startDate();
         LocalDate end = request.endDate();
         Set<LocalDate> existing = new HashSet<>(inventoryRepository.findDates(roomId, start, end));
-        RoomInfo room = accommodationQueryService.getRoomInfo(roomId);
+        RoomInfo room = roomQueryService.getRoomInfo(roomId);
         int newRowCount = request.totalCount() != null ? request.totalCount() : baseTotalCount(roomId);
         BigDecimal newRowPrice = request.price() != null ? request.price() : room.nightlyPrice();
         for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
@@ -200,7 +202,7 @@ public class InventoryService {
         LocalDate today = LocalDate.now(KST);
         LocalDate last = today.plusDays(properties.generateDays());
         int created = 0;
-        for (RoomInfo room : accommodationQueryService.getAllActiveRooms()) {
+        for (RoomInfo room : roomQueryService.getAllActiveRooms()) {
             Set<LocalDate> existing = new HashSet<>(inventoryRepository.findDates(room.roomId(), today, last));
             if (existing.size() > properties.generateDays()) {
                 continue;

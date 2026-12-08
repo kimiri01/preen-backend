@@ -23,6 +23,7 @@ import org.mockito.MockitoAnnotations;
 
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.reservation.entity.Reservation;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.HostReservationDetail;
@@ -45,6 +46,7 @@ class HostReservationQueryServiceTest {
     @Mock private ReservationRepository reservationRepository;
     @Mock private ReservationPriceItemRepository priceItemRepository;
     @Mock private AccommodationQueryService accommodationQueryService;
+    @Mock private RoomQueryService roomQueryService;
     @Mock private RefundInfoProvider refundInfoProvider;
 
     @InjectMocks private HostReservationQueryService service;
@@ -54,7 +56,7 @@ class HostReservationQueryServiceTest {
         MockitoAnnotations.openMocks(this);
         Reservation reservation = reservation();
         when(reservationRepository.findByReservationNo(RESERVATION_NO)).thenReturn(Optional.of(reservation));
-        when(accommodationQueryService.getRoomInfo(ROOM_ID)).thenReturn(new RoomInfo(ROOM_ID, ACCOMMODATION_ID,
+        when(roomQueryService.getRoomInfo(ROOM_ID)).thenReturn(new RoomInfo(ROOM_ID, ACCOMMODATION_ID,
                 "북촌 한옥스테이", "온돌방", 2, 4, BigDecimal.ZERO, new BigDecimal("100000"), true));
     }
 

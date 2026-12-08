@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.inventory.service.InventoryService;
 import com.preen.preen_backend.reservation.entity.Reservation;
@@ -57,6 +58,7 @@ class ReservationCancelTest {
     @Mock private ReservationPriceItemRepository priceItemRepository;
     @Mock private ReservationStatusHistoryRepository historyRepository;
     @Mock private AccommodationQueryService accommodationQueryService;
+    @Mock private RoomQueryService roomQueryService;
     @Mock private InventoryService inventoryService;
     @Mock private RefundInfoProvider refundInfoProvider;
     @Mock private PaymentRefunder paymentRefunder;
@@ -70,11 +72,12 @@ class ReservationCancelTest {
         ObjectMapper objectMapper = JsonMapper.builder().build();
         // 취소 응답은 상세 조회와 같은 변환을 쓰므로 진짜 ReservationQueryService에 가짜 의존성을 넣는다.
         ReservationQueryService queryService = new ReservationQueryService(reservationRepository,
-                priceItemRepository, accommodationQueryService, refundInfoProvider, paidAtProvider, objectMapper);
+                priceItemRepository, roomQueryService, refundInfoProvider, paidAtProvider, objectMapper);
         // 취소에 쓰지 않는 회원 조회·예약 설정 자리에는 null을 넣는다.
         service = new ReservationCommandService(reservationRepository, priceItemRepository, historyRepository,
-                null, accommodationQueryService, inventoryService, paymentRefunder, queryService, null, objectMapper);
-        when(accommodationQueryService.getRoomInfo(1L)).thenReturn(new RoomInfo(1L, 10L, "제주 스테이", "오션뷰",
+                null, accommodationQueryService, roomQueryService, inventoryService,
+                paymentRefunder, queryService, null, objectMapper);
+        when(roomQueryService.getRoomInfo(1L)).thenReturn(new RoomInfo(1L, 10L, "제주 스테이", "오션뷰",
                 2, 4, new BigDecimal("20000"), new BigDecimal("120000"), true));
     }
 
