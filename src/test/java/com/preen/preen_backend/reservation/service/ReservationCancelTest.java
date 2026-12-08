@@ -35,6 +35,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -67,7 +68,11 @@ class ReservationCancelTest {
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
-        ReflectionTestUtils.setField(service, "objectMapper", JsonMapper.builder().build());
+        ObjectMapper objectMapper = JsonMapper.builder().build();
+        ReflectionTestUtils.setField(service, "objectMapper", objectMapper);
+        // 취소 응답은 상세 조회와 같은 변환을 쓰므로 진짜 ReservationQueryService에 가짜 의존성을 넣는다.
+        ReflectionTestUtils.setField(service, "reservationQueryService", new ReservationQueryService(reservationRepository,
+                priceItemRepository, accommodationQueryService, refundInfoProvider, paidAtProvider, objectMapper));
         when(accommodationQueryService.getRoomInfo(1L)).thenReturn(new RoomInfo(1L, 10L, "제주 스테이", "오션뷰",
                 2, 4, new BigDecimal("20000"), new BigDecimal("120000"), true));
     }

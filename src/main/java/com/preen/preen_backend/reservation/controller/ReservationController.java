@@ -6,6 +6,7 @@ import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.common.security.AuthenticatedUser;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.*;
 import com.preen.preen_backend.reservation.entity.Reservation.Status;
+import com.preen.preen_backend.reservation.service.ReservationQueryService;
 import com.preen.preen_backend.reservation.service.ReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 public class ReservationController {
 
     private final ReservationService reservationService;
+    private final ReservationQueryService reservationQueryService;
 
     /**
      * 예약 생성 (PENDING + 재고 선점). 응답의 holdExpiresAt까지 결제해야 한다.
@@ -35,7 +37,7 @@ public class ReservationController {
                                                                                          @RequestParam(required = false) Status status,
                                                                                          @RequestParam(defaultValue = "0") int page,
                                                                                          @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(reservationService.getMine(authUser.userId(), status, page, size));
+        return ApiResponse.ok(reservationQueryService.getMine(authUser.userId(), status, page, size));
     }
 
 
@@ -45,7 +47,7 @@ public class ReservationController {
     @GetMapping("/api/reservations/{reservationId:\\d+}")
     public ApiResponse<ReservationResponse> getDetail(@AuthenticationPrincipal AuthenticatedUser  authUser,
                                                       @PathVariable("reservationId") Long reservationId) {
-        return ApiResponse.ok(reservationService.getDetail(authUser.userId(), reservationId));
+        return ApiResponse.ok(reservationQueryService.getDetail(authUser.userId(), reservationId));
     }
 
 

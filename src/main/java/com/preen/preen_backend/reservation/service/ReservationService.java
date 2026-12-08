@@ -12,10 +12,7 @@ import com.preen.preen_backend.reservation.entity.ReservationStatusHistory;
 import com.preen.preen_backend.reservation.dto.ReservationDtos;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.*;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import tools.jackson.core.JacksonException; // JsonProcessingException 대신 사용
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
@@ -56,7 +53,6 @@ import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
         private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
 
-        private static final int MAX_PAGE_SIZE = 50;
         private static final String NO_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         private static final int NO_RANDOM_LENGTH = 12;
         private static final SecureRandom RANDOM = new SecureRandom();
@@ -69,7 +65,7 @@ import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
         private final InventoryService inventoryService;
         private final RefundInfoProvider refundInfoProvider;
         private final PaymentRefunder paymentRefunder;
-        private final PaidAtProvider paidAtProvider;
+        private final ReservationQueryService reservationQueryService;
         private final ApplicationEventPublisher eventPublisher;
         private final ReservationProperties properties;
         private final ObjectMapper objectMapper;
@@ -139,28 +135,7 @@ import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
                     .reduce(BigDecimal.ZERO, BigDecimal::add));
 
             recordHistory(reservation.getId(), userId, null, Status.PENDING, "예약 생성", now);
-            return toResponse(reservation, items, room, null, null);
-        }
-
-        // ---------- 조회 ----------
-
-        /** status가 없으면 전체, 있으면 그 상태만 거른 뒤 페이지를 나눈다. */
-        @Transactional(readOnly = true)
-        public PageResponse<ReservationSummaryResponse> getMine(Long userId, Status status, int page, int size) {
-            PageRequest pageable = pageable(page, size);
-            return toSummaryPage(status == null
-                    ? reservationRepository.findByUserId(userId, pageable)
-                    : reservationRepository.findByUserIdAndStatus(userId, status, pageable));
-        }
-
-
-        /** 본인 예약만 볼 수 있다. 남의 예약은 없는 예약으로 응답한다. 환불 내역이 있으면 함께 준다. */
-        @Transactional(readOnly = true)
-        public ReservationResponse getDetail(Long userId, Long reservationId) {
-            Reservation reservation = reservationRepository.findById(reservationId)
-                    .filter(r -> r.getUserId().equals(userId))
-                    .orElseThrow(() -> new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND));
-            return toResponse(reservation);
+            return reservationQueryService.toResponse(reservation, items, room, null, null);
         }
 
         // ---------- 취소 ----------
@@ -194,7 +169,7 @@ import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
                         reservation.getTotalPrice(), now.toLocalDate(), reservation.getCheckIn());
                 paymentRefunder.refund(reservationId, amount.refundAmount(), amount.penaltyAmount(), reason);
             }
-            return toResponse(reservation);
+            return reservationQueryService.toResponse(reservation);
         }
 
         //--------------------호스트--------------
@@ -240,11 +215,11 @@ import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
             }
             List<Long> roomIds = accommodationQueryService.getRoomIdsOfHost(hostUserId, search.accommodationId());
             if (roomIds.isEmpty()) {
-                return PageResponse.of(Page.<Reservation>empty(pageable(page, size)), r->null);
+                return PageResponse.of(Page.<Reservation>empty(ReservationQueryService.pageable(page, size)), r->null);
             }
 
             Page<Reservation> reservations = reservationRepository.searchForHost(
-                    roomIds, search.status(), search.from(), search.to(), pageable(page, size));
+                    roomIds, search.status(), search.from(), search.to(), ReservationQueryService.pageable(page, size));
             Map<Long, RoomInfo> rooms = accommodationQueryService.getRoomInfos(
                     reservations.stream().map(Reservation::getRoomId).distinct().toList());
             return PageResponse.of(reservations, r -> HostReservationSummary.of(r, rooms.get(r.getRoomId())));
@@ -297,74 +272,6 @@ import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
         }
 
 
-        private PageRequest pageable(int page, int size) {
-            return PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
-                    Sort.by(Sort.Direction.DESC, "id"));
-        }
-
-        /**
-         * 목록 한 페이지. 객실·숙소·사진을 ID로 모아 한 번씩만 조회한다.
-         * (예전에는 예약마다 getRoomInfo로 객실·숙소를 따로 조회해서 쿼리가 예약 수만큼 늘었다)
-         */
-        private PageResponse<ReservationSummaryResponse> toSummaryPage(Page<Reservation> page) {
-            List<Long> roomIds = page.getContent().stream()
-                    .map(Reservation::getRoomId)
-                    .distinct().toList();
-            Map<Long, RoomInfo> rooms = accommodationQueryService.getRoomInfos(roomIds);
-            Map<Long, String> images = accommodationQueryService.getMainImageUrls(
-                    rooms.values().stream().map(RoomInfo::accommodationId).distinct().toList());
-
-            return PageResponse.of(page, r -> {
-                RoomInfo room = rooms.get(r.getRoomId());
-                return new ReservationSummaryResponse(
-                        r.getId(),
-                        r.getReservationNo(),
-                        room.accommodationId(),
-                        room.accommodationName(),
-                        images.get(room.accommodationId()),
-                        room.roomId(),
-                        room.roomName(),
-                        r.getCheckIn(),
-                        r.getCheckOut(),
-                        r.getGuestCount(),
-                        r.getGuestName(),
-                        r.getTotalPrice(),
-                        r.getStatus().name(),
-                        ReservationDtos.toKst(r.getHoldExpiresAt())
-                );
-            });
-        }
-
-
-
-        private ReservationResponse toResponse(Reservation reservation) {
-            Long reservationId = reservation.getId();
-            LocalDateTime approvedAt = paidAtProvider.findLatestPaidAt(reservationId)
-                    .orElse(null);
-            return toResponse(reservation,
-                    priceItemRepository.findByReservationIdInOrderByIdAsc(List.of(reservationId)),
-                    accommodationQueryService.getRoomInfo(reservation.getRoomId()),
-                    refundInfoProvider.findByReservationIds(List.of(reservationId)).get(reservationId),
-                    approvedAt);
-        }
-
-        private ReservationResponse toResponse(Reservation r, List<ReservationPriceItem> items, RoomInfo room,
-                                               RefundInfo refund, LocalDateTime approvedAt) {
-            JsonNode policy;
-            try {
-                policy = objectMapper.readTree(r.getRefundPolicySnapshot());
-            } catch (JacksonException e) {
-                policy = null;
-            }
-            return new ReservationResponse(r.getId(), r.getReservationNo(), room.accommodationId(),
-                    room.accommodationName(), room.roomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(),
-                    r.getGuestCount(), r.getGuestName(), r.getGuestPhone(), r.getTotalPrice(), r.getStatus().name(),
-                    ReservationDtos.toKst(r.getHoldExpiresAt()), ReservationDtos.toKst(r.getCancelledAt()),
-                    ReservationDtos.toKst(r.getCreatedAt()), ReservationDtos.toKst(approvedAt),
-                    items.stream().map(i -> new PriceItemResponse(i.getItemType().name(), i.getName(), i.getAmount()))
-                            .toList(),
-                    policy, refund);
-        }
 
 
 

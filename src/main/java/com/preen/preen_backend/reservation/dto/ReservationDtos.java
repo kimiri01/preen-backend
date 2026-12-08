@@ -104,7 +104,15 @@ public class ReservationDtos {
             String status,
             OffsetDateTime holdExpiresAt
 
-    ){}
+    ){
+        /** 예약 한 건을 목록 한 줄로 바꾼다. imageUrl은 숙소 대표 사진이고 없으면 null. */
+        public static ReservationSummaryResponse of(Reservation r, RoomInfo room, String imageUrl) {
+            return new ReservationSummaryResponse(r.getId(), r.getReservationNo(), room.accommodationId(),
+                    room.accommodationName(), imageUrl, room.roomId(), room.roomName(), r.getCheckIn(),
+                    r.getCheckOut(), r.getGuestCount(), r.getGuestName(), r.getTotalPrice(), r.getStatus().name(),
+                    toKst(r.getHoldExpiresAt()));
+        }
+    }
 
 
 
@@ -137,6 +145,15 @@ public class ReservationDtos {
             JsonNode refundPolicy,
             RefundInfo refund
     ) {
+        /** 예약과 요금 항목·객실·환불 내역·결제 승인 시각을 상세 응답으로 바꾼다. refund·approvedAt은 null일 수 있다. */
+        public static ReservationResponse of(Reservation r, List<ReservationPriceItem> items, RoomInfo room,
+                                             JsonNode refundPolicy, RefundInfo refund, LocalDateTime approvedAt) {
+            return new ReservationResponse(r.getId(), r.getReservationNo(), room.accommodationId(),
+                    room.accommodationName(), room.roomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(),
+                    r.getGuestCount(), r.getGuestName(), r.getGuestPhone(), r.getTotalPrice(), r.getStatus().name(),
+                    toKst(r.getHoldExpiresAt()), toKst(r.getCancelledAt()), toKst(r.getCreatedAt()), toKst(approvedAt),
+                    items.stream().map(PriceItemResponse::of).toList(), refundPolicy, refund);
+        }
     }
 
     public record HostReservationSummary(

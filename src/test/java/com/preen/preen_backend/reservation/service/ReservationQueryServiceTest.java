@@ -54,7 +54,7 @@ import tools.jackson.databind.ObjectMapper;
  * DB 없이 Repository·숙소 서비스를 가짜(mock)로 바꿔서, 목록 응답을 가볍게 만들고
  * 객실·숙소·숙소 사진을 예약마다가 아니라 한 번에 조회하는지 검사합니다.
  */
-class ReservationServiceTest {
+class ReservationQueryServiceTest {
 
     private static final Long USER_ID = 7L;
 
@@ -65,8 +65,7 @@ class ReservationServiceTest {
     @Mock private PaidAtProvider paidAtProvider;
     @Spy private ObjectMapper objectMapper = new ObjectMapper();
 
-    // 목록 조회에 쓰지 않는 나머지 의존성(재고·이벤트·트랜잭션 등) 자리에는 null이 들어갑니다.
-    @InjectMocks private ReservationService service;
+    @InjectMocks private ReservationQueryService service;
 
     @BeforeEach
     void setUp() {
