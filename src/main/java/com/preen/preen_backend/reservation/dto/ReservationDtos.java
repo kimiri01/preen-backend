@@ -198,5 +198,15 @@ public class ReservationDtos {
             OffsetDateTime createdAt,
             List<PriceItemResponse> priceItems,
             RefundInfo refund
-    ){ }
+    ){
+        /** 호스트가 보는 예약 상세. refund는 환불이 없었으면 null. */
+        public static HostReservationDetail of(Reservation r, RoomInfo room, List<ReservationPriceItem> items,
+                                               RefundInfo refund) {
+            return new HostReservationDetail(r.getReservationNo(), room.accommodationId(), room.accommodationName(),
+                    r.getRoomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(), r.getGuestCount(),
+                    r.getGuestName(), r.getGuestPhone(), r.getTotalPrice(), r.getStatus().name(),
+                    toKst(r.getCancelledAt()), toKst(r.getCreatedAt()),
+                    items.stream().map(PriceItemResponse::of).toList(), refund);
+        }
+    }
 }

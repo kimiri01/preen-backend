@@ -6,6 +6,7 @@ import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.common.security.AuthenticatedUser;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.*;
 import com.preen.preen_backend.reservation.entity.Reservation.Status;
+import com.preen.preen_backend.reservation.service.HostReservationQueryService;
 import com.preen.preen_backend.reservation.service.ReservationQueryService;
 import com.preen.preen_backend.reservation.service.ReservationService;
 import jakarta.validation.Valid;
@@ -21,6 +22,7 @@ public class ReservationController {
 
     private final ReservationService reservationService;
     private final ReservationQueryService reservationQueryService;
+    private final HostReservationQueryService hostReservationQueryService;
 
     /**
      * 예약 생성 (PENDING + 재고 선점). 응답의 holdExpiresAt까지 결제해야 한다.
@@ -59,7 +61,7 @@ public class ReservationController {
                                                                      @ModelAttribute HostReservationSearch search,
                                                                      @RequestParam(defaultValue = "0") int page,
                                                                      @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(reservationService.getForHost(authUser.userId(), search, page, size));
+        return ApiResponse.ok(hostReservationQueryService.getForHost(authUser.userId(), search, page, size));
     }
 
 
@@ -67,7 +69,7 @@ public class ReservationController {
     @GetMapping("/api/host/reservations/{reservationNo}")
     public ApiResponse<HostReservationDetail> getDetailForHost(@AuthenticationPrincipal AuthenticatedUser authUser,
                                           @PathVariable String reservationNo){
-        return ApiResponse.ok(reservationService.getDetailForHost(authUser.userId(),reservationNo));
+        return ApiResponse.ok(hostReservationQueryService.getDetailForHost(authUser.userId(),reservationNo));
     }
 
     /** 예약 취소. 결제된 예약이면 환불정책에 따라 환불하고, 응답의 refund에 환불 내역을 담는다. 본문은 없어도 된다. */

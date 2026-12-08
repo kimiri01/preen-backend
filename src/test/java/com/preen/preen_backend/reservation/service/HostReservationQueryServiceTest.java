@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -25,14 +26,15 @@ import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.reservation.entity.Reservation;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.HostReservationDetail;
+import com.preen.preen_backend.reservation.dto.ReservationDtos.HostReservationSearch;
 import com.preen.preen_backend.reservation.exception.ReservationErrorCode;
 import com.preen.preen_backend.reservation.repository.ReservationPriceItemRepository;
 import com.preen.preen_backend.reservation.repository.ReservationRepository;
 
 /**
- * 호스트 예약 상세 조회(ReservationService.getDetailForHost) 단위 테스트.
+ * 호스트 예약 목록·상세 조회(HostReservationQueryService) 단위 테스트.
  */
-class ReservationServiceHostTest {
+class HostReservationQueryServiceTest {
 
     private static final Long HOST_USER_ID = 7L;
     private static final String RESERVATION_NO = "R20261201ABCD";
@@ -45,7 +47,7 @@ class ReservationServiceHostTest {
     @Mock private AccommodationQueryService accommodationQueryService;
     @Mock private RefundInfoProvider refundInfoProvider;
 
-    @InjectMocks private ReservationService service;
+    @InjectMocks private HostReservationQueryService service;
 
     @BeforeEach
     void setUp() {
@@ -80,6 +82,19 @@ class ReservationServiceHostTest {
 
         assertEquals(ReservationErrorCode.RESERVATION_NOT_FOUND, exception.getErrorCode());
         verify(priceItemRepository, never()).findByReservationIdInOrderByIdAsc(any());
+    }
+
+    @Test
+    @DisplayName("체크인 기간의 시작일이 종료일보다 늦으면 INVALID_SEARCH_RANGE")
+    void getForHost_invalidRange() {
+        HostReservationSearch search = new HostReservationSearch(null, null,
+                LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 10));
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> service.getForHost(HOST_USER_ID, search, 0, 20));
+
+        assertEquals(ReservationErrorCode.INVALID_SEARCH_RANGE, exception.getErrorCode());
+        verify(accommodationQueryService, never()).getRoomIdsOfHost(any(), any());
     }
 
     // ===== 테스트용 데이터 만들기 =====

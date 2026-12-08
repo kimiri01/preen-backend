@@ -6,6 +6,7 @@ import com.preen.preen_backend.common.security.SecurityRuleContributor;
 import com.preen.preen_backend.common.storage.LocalStorageWebConfig;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.CreateRequest;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.ReservationResponse;
+import com.preen.preen_backend.reservation.service.HostReservationQueryService;
 import com.preen.preen_backend.reservation.service.ReservationQueryService;
 import com.preen.preen_backend.reservation.service.ReservationService;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,6 +57,9 @@ class ReservationControllerTest {
 
     @MockitoBean
     private ReservationQueryService reservationQueryService;
+
+    @MockitoBean
+    private HostReservationQueryService hostReservationQueryService;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
