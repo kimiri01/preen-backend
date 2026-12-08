@@ -31,7 +31,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -39,7 +38,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 예약 취소(ReservationService.cancel) 단위 테스트.
+ * 예약 취소(ReservationCommandService.cancel) 단위 테스트.
  * DB·토스 없이 Repository·재고·환불을 가짜(mock)로 바꿔서 취소 흐름과 환불 금액 계산을 검사합니다.
  */
 class ReservationCancelTest {
@@ -63,16 +62,18 @@ class ReservationCancelTest {
     @Mock private PaymentRefunder paymentRefunder;
     @Mock private PaidAtProvider paidAtProvider;
 
-    @InjectMocks private ReservationService service;
+    private ReservationCommandService service;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
         ObjectMapper objectMapper = JsonMapper.builder().build();
-        ReflectionTestUtils.setField(service, "objectMapper", objectMapper);
         // 취소 응답은 상세 조회와 같은 변환을 쓰므로 진짜 ReservationQueryService에 가짜 의존성을 넣는다.
-        ReflectionTestUtils.setField(service, "reservationQueryService", new ReservationQueryService(reservationRepository,
-                priceItemRepository, accommodationQueryService, refundInfoProvider, paidAtProvider, objectMapper));
+        ReservationQueryService queryService = new ReservationQueryService(reservationRepository,
+                priceItemRepository, accommodationQueryService, refundInfoProvider, paidAtProvider, objectMapper);
+        // 취소에 쓰지 않는 회원 조회·예약 설정 자리에는 null을 넣는다.
+        service = new ReservationCommandService(reservationRepository, priceItemRepository, historyRepository,
+                null, accommodationQueryService, inventoryService, paymentRefunder, queryService, null, objectMapper);
         when(accommodationQueryService.getRoomInfo(1L)).thenReturn(new RoomInfo(1L, 10L, "제주 스테이", "오션뷰",
                 2, 4, new BigDecimal("20000"), new BigDecimal("120000"), true));
     }

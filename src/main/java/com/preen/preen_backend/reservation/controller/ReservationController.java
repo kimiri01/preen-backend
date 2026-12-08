@@ -7,8 +7,8 @@ import com.preen.preen_backend.common.security.AuthenticatedUser;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.*;
 import com.preen.preen_backend.reservation.entity.Reservation.Status;
 import com.preen.preen_backend.reservation.service.HostReservationQueryService;
+import com.preen.preen_backend.reservation.service.ReservationCommandService;
 import com.preen.preen_backend.reservation.service.ReservationQueryService;
-import com.preen.preen_backend.reservation.service.ReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class ReservationController {
 
-    private final ReservationService reservationService;
+    private final ReservationCommandService reservationCommandService;
     private final ReservationQueryService reservationQueryService;
     private final HostReservationQueryService hostReservationQueryService;
 
@@ -31,7 +31,7 @@ public class ReservationController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ReservationResponse> create(@AuthenticationPrincipal AuthenticatedUser authUser,
                                                    @Valid @RequestBody CreateRequest request) {
-        return ApiResponse.ok(reservationService.create(authUser.userId(), request));
+        return ApiResponse.ok(reservationCommandService.create(authUser.userId(), request));
     }
 
     @GetMapping("/api/reservations/me")
@@ -77,7 +77,7 @@ public class ReservationController {
     public ApiResponse<ReservationResponse> cancel(@AuthenticationPrincipal AuthenticatedUser authUser,
                                                    @PathVariable Long id,
                                                    @Valid @RequestBody(required = false) CancelRequest request) {
-        return ApiResponse.ok(reservationService.cancel(authUser.userId(), id, request));
+        return ApiResponse.ok(reservationCommandService.cancel(authUser.userId(), id, request));
     }
 
 

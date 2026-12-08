@@ -7,8 +7,8 @@ import com.preen.preen_backend.common.storage.LocalStorageWebConfig;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.CreateRequest;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.ReservationResponse;
 import com.preen.preen_backend.reservation.service.HostReservationQueryService;
+import com.preen.preen_backend.reservation.service.ReservationCommandService;
 import com.preen.preen_backend.reservation.service.ReservationQueryService;
-import com.preen.preen_backend.reservation.service.ReservationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,7 +53,7 @@ class ReservationControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private ReservationService reservationService;
+    private ReservationCommandService reservationCommandService;
 
     @MockitoBean
     private ReservationQueryService reservationQueryService;
@@ -80,7 +80,7 @@ class ReservationControllerTest {
 
     @Test
     void createReservationReturns201() throws Exception {
-        given(reservationService.create(eq(GUEST_ID), any(CreateRequest.class))).willReturn(pendingReservation());
+        given(reservationCommandService.create(eq(GUEST_ID), any(CreateRequest.class))).willReturn(pendingReservation());
 
         mockMvc.perform(post("/api/reservations")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + GUEST_TOKEN)
