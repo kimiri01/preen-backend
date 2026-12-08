@@ -6,7 +6,6 @@ import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.inventory.service.InventoryService;
-import com.preen.preen_backend.payment.service.PaymentQueryService;
 import com.preen.preen_backend.reservation.entity.ReservationPriceItem;
 import com.preen.preen_backend.reservation.entity.ReservationPriceItem.ItemType;
 import com.preen.preen_backend.reservation.entity.ReservationStatusHistory;
@@ -73,7 +72,7 @@ import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
         private final InventoryService inventoryService;
         private final RefundInfoProvider refundInfoProvider;
         private final PaymentRefunder paymentRefunder;
-        private final PaymentQueryService paymentQueryService;
+        private final PaidAtProvider paidAtProvider;
         private final ApplicationEventPublisher eventPublisher;
         private final TransactionTemplate transactionTemplate;
         private final ReservationProperties properties;
@@ -383,7 +382,7 @@ import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
 
         private ReservationResponse toResponse(Reservation reservation) {
             Long reservationId = reservation.getId();
-            LocalDateTime approvedAt = paymentQueryService.findLatestPaidAt(reservationId)
+            LocalDateTime approvedAt = paidAtProvider.findLatestPaidAt(reservationId)
                     .orElse(null);
             return toResponse(reservation,
                     priceItemRepository.findByReservationIdInOrderByIdAsc(List.of(reservationId)),

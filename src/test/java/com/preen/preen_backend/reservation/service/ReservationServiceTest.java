@@ -14,6 +14,8 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +39,6 @@ import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.response.PageResponse;
-import com.preen.preen_backend.payment.service.PaymentQueryService;
 import com.preen.preen_backend.reservation.entity.Reservation;
 import com.preen.preen_backend.reservation.entity.Reservation.Status;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.ReservationResponse;
@@ -61,7 +62,7 @@ class ReservationServiceTest {
     @Mock private ReservationPriceItemRepository priceItemRepository;
     @Mock private AccommodationQueryService accommodationQueryService;
     @Mock private RefundInfoProvider refundInfoProvider;
-    @Mock private PaymentQueryService paymentQueryService;
+    @Mock private PaidAtProvider paidAtProvider;
     @Spy private ObjectMapper objectMapper = new ObjectMapper();
 
     // 목록 조회에 쓰지 않는 나머지 의존성(재고·이벤트·트랜잭션 등) 자리에는 null이 들어갑니다.
@@ -137,7 +138,7 @@ class ReservationServiceTest {
     void getDetailFindsByReservationId() {
         when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation(1L, 100L, "R-1")));
         when(accommodationQueryService.getRoomInfo(100L)).thenReturn(roomInfo(100L, 10L, "제주 숙소", "오션뷰"));
-        when(paymentQueryService.findLatestPaidAt(1L)).thenReturn(Optional.empty());
+        when(paidAtProvider.findLatestPaidAt(1L)).thenReturn(Optional.empty());
         when(priceItemRepository.findByReservationIdInOrderByIdAsc(List.of(1L))).thenReturn(List.of());
         when(refundInfoProvider.findByReservationIds(List.of(1L))).thenReturn(Map.of());
 
@@ -146,6 +147,20 @@ class ReservationServiceTest {
         assertEquals(1L, response.id());
         assertEquals("R-1", response.reservationNo());
         assertEquals(10L, response.accommodationId());
+    }
+
+    @Test
+    @DisplayName("예약 상세의 결제 승인 시각은 PaidAtProvider가 준 시각을 한국 시간(+09:00)으로 담는다")
+    void getDetailFillsApprovedAtFromPaidAtProvider() {
+        when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation(1L, 100L, "R-1")));
+        when(accommodationQueryService.getRoomInfo(100L)).thenReturn(roomInfo(100L, 10L, "제주 숙소", "오션뷰"));
+        when(paidAtProvider.findLatestPaidAt(1L)).thenReturn(Optional.of(LocalDateTime.of(2026, 12, 7, 12, 15)));
+        when(priceItemRepository.findByReservationIdInOrderByIdAsc(List.of(1L))).thenReturn(List.of());
+        when(refundInfoProvider.findByReservationIds(List.of(1L))).thenReturn(Map.of());
+
+        ReservationResponse response = service.getDetail(USER_ID, 1L);
+
+        assertEquals(OffsetDateTime.of(2026, 12, 7, 12, 15, 0, 0, ZoneOffset.ofHours(9)), response.approvedAt());
     }
 
     @Test

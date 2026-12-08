@@ -13,7 +13,6 @@ import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.inventory.service.InventoryService;
-import com.preen.preen_backend.payment.service.PaymentQueryService;
 import com.preen.preen_backend.reservation.entity.Reservation;
 import com.preen.preen_backend.reservation.entity.Reservation.Status;
 import com.preen.preen_backend.reservation.entity.ReservationStatusHistory;
@@ -61,7 +60,7 @@ class ReservationCancelTest {
     @Mock private InventoryService inventoryService;
     @Mock private RefundInfoProvider refundInfoProvider;
     @Mock private PaymentRefunder paymentRefunder;
-    @Mock private PaymentQueryService paymentQueryService;
+    @Mock private PaidAtProvider paidAtProvider;
 
     @InjectMocks private ReservationService service;
 
