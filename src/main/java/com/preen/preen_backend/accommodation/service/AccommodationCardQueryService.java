@@ -12,8 +12,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
 import com.preen.preen_backend.accommodation.dto.AccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.CategoryAccommodationsResponse;
 import com.preen.preen_backend.accommodation.repository.AccommodationCardRepository;

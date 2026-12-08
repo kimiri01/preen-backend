@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
 
 /**
  * [kny] 숙소 등록 전에 "이 회원이 호스트인지, 승인된 사업자가 있는지" 확인하는 조회 전용 저장소.

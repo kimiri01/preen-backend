@@ -7,11 +7,10 @@ import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.inventory.service.InventoryService;
 import com.preen.preen_backend.payment.service.PaymentQueryService;
-import com.preen.preen_backend.reservation.domain.ReservationPriceItem;
-import com.preen.preen_backend.reservation.domain.ReservationPriceItem.ItemType;
-import com.preen.preen_backend.reservation.domain.ReservationStatusHistory;
+import com.preen.preen_backend.reservation.entity.ReservationPriceItem;
+import com.preen.preen_backend.reservation.entity.ReservationPriceItem.ItemType;
+import com.preen.preen_backend.reservation.entity.ReservationStatusHistory;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.*;
-import com.preen.preen_backend.reservation.dto.ReservationDtos;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -19,8 +18,8 @@ import tools.jackson.core.JacksonException; // JsonProcessingException 대신 �
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
-import com.preen.preen_backend.reservation.domain.Reservation;
-import com.preen.preen_backend.reservation.domain.Reservation.Status;
+import com.preen.preen_backend.reservation.entity.Reservation;
+import com.preen.preen_backend.reservation.entity.Reservation.Status;
 import com.preen.preen_backend.reservation.exception.ReservationErrorCode;
 import com.preen.preen_backend.reservation.repository.ReservationPriceItemRepository;
 import com.preen.preen_backend.reservation.repository.ReservationRepository;
@@ -40,7 +39,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import com.preen.preen_backend.reservation.service.TempUserService.UserMeResponse;
 
@@ -146,8 +144,8 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
 
         /** 본인 예약만 볼 수 있다. 남의 예약은 없는 예약으로 응답한다. 환불 내역이 있으면 함께 준다. */
         @Transactional(readOnly = true)
-        public ReservationResponse getDetail(Long userId, String reservationNo) {
-            Reservation reservation = reservationRepository.findByReservationNo(reservationNo)
+        public ReservationResponse getDetail(Long userId, Long reservationId) {
+            Reservation reservation = reservationRepository.findById(reservationId)
                     .filter(r -> r.getUserId().equals(userId))
                     .orElseThrow(() -> new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND));
             return toResponse(reservation);
@@ -337,7 +335,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             } catch (JacksonException e) {
                 policy = null;
             }
-            return new ReservationResponse( r.getReservationNo(), room.accommodationId(),
+            return new ReservationResponse(r.getId(), r.getReservationNo(), room.accommodationId(),
                     room.accommodationName(), room.roomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(),
                     r.getGuestCount(), r.getGuestName(), r.getGuestPhone(), r.getTotalPrice(), r.getStatus().name(),
                     r.getHoldExpiresAt(), r.getCancelledAt(), r.getCreatedAt(), approvedAt,

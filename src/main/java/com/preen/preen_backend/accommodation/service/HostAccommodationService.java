@@ -1,7 +1,7 @@
 package com.preen.preen_backend.accommodation.service;
 
 
-import com.preen.preen_backend.accommodation.domain.*;
+import com.preen.preen_backend.accommodation.entity.*;
 import com.preen.preen_backend.accommodation.dto.RefundDtos.*;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.accommodation.repository.*;

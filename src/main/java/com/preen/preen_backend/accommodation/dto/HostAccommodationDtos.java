@@ -1,8 +1,8 @@
 package com.preen.preen_backend.accommodation.dto;
 
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Room;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Room;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
