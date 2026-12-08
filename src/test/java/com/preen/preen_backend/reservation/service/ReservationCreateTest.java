@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundPolicyResponse;
 import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundRule;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
+import com.preen.preen_backend.accommodation.service.AccommodationOwnerQueryService;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
 import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.auth.service.UserProfileQueryService;
@@ -60,6 +61,7 @@ class ReservationCreateTest {
     @Mock private UserProfileQueryService userProfileQueryService;
     @Mock private AccommodationQueryService accommodationQueryService;
     @Mock private RoomQueryService roomQueryService;
+    @Mock private AccommodationOwnerQueryService accommodationOwnerQueryService;
     @Mock private InventoryService inventoryService;
     @Mock private PaymentRefunder paymentRefunder;
     @Mock private RefundInfoProvider refundInfoProvider;
@@ -75,7 +77,7 @@ class ReservationCreateTest {
         ReservationQueryService queryService = new ReservationQueryService(reservationRepository,
                 priceItemRepository, roomQueryService, refundInfoProvider, paidAtProvider, objectMapper);
         service = new ReservationCommandService(reservationRepository, priceItemRepository, historyRepository,
-                userProfileQueryService, accommodationQueryService, roomQueryService,
+                userProfileQueryService, accommodationQueryService, roomQueryService, accommodationOwnerQueryService,
                 inventoryService, paymentRefunder, queryService,
                 new ReservationProperties(Duration.ofMinutes(10)), objectMapper);
 
@@ -83,7 +85,7 @@ class ReservationCreateTest {
         when(userProfileQueryService.findProfile(USER_ID))
                 .thenReturn(Optional.of(new UserProfile("홍길동", "010-1111-2222", LocalDate.of(1990, 1, 1))));
         when(roomQueryService.getRoomInfo(ROOM_ID)).thenReturn(room(true));
-        when(accommodationQueryService.isOwnedBy(ACCOMMODATION_ID, USER_ID)).thenReturn(false);
+        when(accommodationOwnerQueryService.isOwnedBy(ACCOMMODATION_ID, USER_ID)).thenReturn(false);
         when(accommodationQueryService.getActiveRefundPolicy(ACCOMMODATION_ID)).thenReturn(Optional.of(
                 new RefundPolicyResponse(1L, "v1", "환불 규정", List.of(new RefundRule(0, BigDecimal.ZERO)))));
         when(reservationRepository.save(any(Reservation.class))).thenAnswer(invocation -> {
@@ -126,7 +128,7 @@ class ReservationCreateTest {
     @Test
     @DisplayName("본인 숙소의 객실은 SELF_RESERVATION_NOT_ALLOWED")
     void selfReservationNotAllowed() {
-        when(accommodationQueryService.isOwnedBy(ACCOMMODATION_ID, USER_ID)).thenReturn(true);
+        when(accommodationOwnerQueryService.isOwnedBy(ACCOMMODATION_ID, USER_ID)).thenReturn(true);
 
         assertError(ReservationErrorCode.SELF_RESERVATION_NOT_ALLOWED, request(CHECK_IN, CHECK_OUT, 2));
     }

@@ -1,7 +1,7 @@
 package com.preen.preen_backend.inventory.service;
 
 
-import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.AccommodationOwnerQueryService;
 import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
@@ -47,8 +47,8 @@ public class InventoryService {
 
     private final InventoryHoldRepository holdRepository;
     private final RoomInventoryRepository inventoryRepository;
-    private final AccommodationQueryService accommodationQueryService;
     private final RoomQueryService roomQueryService;
+    private final AccommodationOwnerQueryService accommodationOwnerQueryService;
     private final InventoryProperties properties;
 
     // ---------- 다른 feature용: 선점·확정·해제 (모두 예약 ID 기준) ----------
@@ -114,7 +114,7 @@ public class InventoryService {
      */
     @Transactional(readOnly = true)
     public List<InventoryResponse> getInventories(Long userId, Long roomId, LocalDate start, LocalDate end){
-        accommodationQueryService.assertRoomOwner(roomId, userId);
+        accommodationOwnerQueryService.assertRoomOwner(roomId, userId);
 
 
         if(end.isBefore(start)){
@@ -133,7 +133,7 @@ public class InventoryService {
     /** 기간별 수량, 가격, 판매 마감 설정. 본인 소유의 객실인지 먼저 검사한다. */
     @Transactional
     public List<InventoryResponse> setInventories(Long userId, Long roomId, SetInventoriesRequest request) {
-        accommodationQueryService.assertRoomOwner(roomId, userId);
+        accommodationOwnerQueryService.assertRoomOwner(roomId, userId);
         validateSetRequest(request);
 
         // 없는 날짜는 먼저 만들고(동시에 만들어져도 무시), 그 다음 전체를 읽어 요청 값으로 바꾼다

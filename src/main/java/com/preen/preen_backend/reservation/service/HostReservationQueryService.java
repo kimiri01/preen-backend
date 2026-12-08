@@ -1,7 +1,7 @@
 package com.preen.preen_backend.reservation.service;
 
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
-import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.AccommodationOwnerQueryService;
 import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.response.PageResponse;
@@ -28,8 +28,8 @@ public class HostReservationQueryService {
 
     private final ReservationRepository reservationRepository;
     private final ReservationPriceItemRepository priceItemRepository;
-    private final AccommodationQueryService accommodationQueryService;
     private final RoomQueryService roomQueryService;
+    private final AccommodationOwnerQueryService accommodationOwnerQueryService;
     private final RefundInfoProvider refundInfoProvider;
 
     /** 호스트 본인 숙소의 예약 목록. 숙소·상태·체크인 기간으로 거른다. */
@@ -39,7 +39,7 @@ public class HostReservationQueryService {
         if (search.from() != null && search.to() != null && search.from().isAfter(search.to())) {
             throw new BusinessException(ReservationErrorCode.INVALID_SEARCH_RANGE);
         }
-        List<Long> roomIds = accommodationQueryService.getRoomIdsOfHost(hostUserId, search.accommodationId());
+        List<Long> roomIds = accommodationOwnerQueryService.getRoomIdsOfHost(hostUserId, search.accommodationId());
         if (roomIds.isEmpty()) {
             return PageResponse.of(Page.<Reservation>empty(ReservationQueryService.pageable(page, size)), r -> null);
         }
@@ -60,7 +60,7 @@ public class HostReservationQueryService {
         RoomInfo room = roomQueryService.getRoomInfo(r.getRoomId());
 
         // 남의 숙소 예약은 없는 예약으로 응답한다.
-        boolean isOwner = accommodationQueryService.isOwnedBy(room.accommodationId(), hostUserId);
+        boolean isOwner = accommodationOwnerQueryService.isOwnedBy(room.accommodationId(), hostUserId);
         if (!isOwner) {
             throw new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND);
         }

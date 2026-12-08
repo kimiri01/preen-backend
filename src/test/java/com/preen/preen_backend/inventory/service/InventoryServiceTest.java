@@ -20,7 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.AccommodationOwnerQueryService;
 import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.inventory.entity.RoomInventory;
@@ -41,8 +41,8 @@ class InventoryServiceTest {
     private final InventoryHoldRepository holdRepository = mock(InventoryHoldRepository.class);
     private final RoomInventoryRepository inventoryRepository = mock(RoomInventoryRepository.class);
     private final InventoryService service = new InventoryService(holdRepository, inventoryRepository,
-            mock(AccommodationQueryService.class),
-            mock(RoomQueryService.class), mock(InventoryProperties.class));
+            mock(RoomQueryService.class),
+            mock(AccommodationOwnerQueryService.class), mock(InventoryProperties.class));
 
     // ===== summarizeRoom: 객실 하나의 판단 =====
 

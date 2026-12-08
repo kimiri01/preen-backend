@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
+import com.preen.preen_backend.accommodation.service.AccommodationOwnerQueryService;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
 import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
@@ -59,6 +60,7 @@ class ReservationCancelTest {
     @Mock private ReservationStatusHistoryRepository historyRepository;
     @Mock private AccommodationQueryService accommodationQueryService;
     @Mock private RoomQueryService roomQueryService;
+    @Mock private AccommodationOwnerQueryService accommodationOwnerQueryService;
     @Mock private InventoryService inventoryService;
     @Mock private RefundInfoProvider refundInfoProvider;
     @Mock private PaymentRefunder paymentRefunder;
@@ -75,7 +77,7 @@ class ReservationCancelTest {
                 priceItemRepository, roomQueryService, refundInfoProvider, paidAtProvider, objectMapper);
         // 취소에 쓰지 않는 회원 조회·예약 설정 자리에는 null을 넣는다.
         service = new ReservationCommandService(reservationRepository, priceItemRepository, historyRepository,
-                null, accommodationQueryService, roomQueryService, inventoryService,
+                null, accommodationQueryService, roomQueryService, accommodationOwnerQueryService, inventoryService,
                 paymentRefunder, queryService, null, objectMapper);
         when(roomQueryService.getRoomInfo(1L)).thenReturn(new RoomInfo(1L, 10L, "제주 스테이", "오션뷰",
                 2, 4, new BigDecimal("20000"), new BigDecimal("120000"), true));
