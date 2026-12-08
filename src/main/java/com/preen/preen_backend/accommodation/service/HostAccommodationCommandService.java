@@ -23,7 +23,7 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class HostAccommodationService {
+public class HostAccommodationCommandService {
     /** 날짜·시각은 서버 시간대와 상관없이 한국 시간으로 계산한다. */
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
