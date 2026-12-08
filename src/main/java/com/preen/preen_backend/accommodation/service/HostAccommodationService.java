@@ -40,7 +40,7 @@ public class HostAccommodationService {
     private final RefundPolicyRepository refundPolicyRepository;
     private final RefundPolicyRuleRepository refundPolicyRuleRepository;
     private final HostService hostService;
-    private final AccommodationQueryService queryService;
+    private final HostAccommodationQueryService hostAccommodationQueryService;
     private final AccommodationStatusHistoryRepository statusHistoryRepository;
 
 
@@ -62,7 +62,7 @@ public class HostAccommodationService {
         replaceAmenities(accommodation.getId(), request.amenityIds());
         request.rooms().forEach(r -> createRoom(accommodation.getId(), r));
 
-        return queryService.toHostDetail(accommodation, false);
+        return hostAccommodationQueryService.toHostDetail(accommodation, false);
     }
 
     public HostAccommodationDetail update(Long userId, Long accommodationId, AccommodationUpdateRequest request) {
@@ -82,7 +82,7 @@ public class HostAccommodationService {
         if(request.amenityIds()!= null){
             replaceAmenities(accommodationId, request.amenityIds());
         }
-        return queryService.toHostDetail(accommodation, false);
+        return hostAccommodationQueryService.toHostDetail(accommodation, false);
     }
 
     //----------숙소 상태 관련 메서드
@@ -138,7 +138,7 @@ public class HostAccommodationService {
      */
     @Transactional(readOnly = true)
     public List<HostAccommodationSummary> getMine(Long userId) {
-        return queryService.getHostSummaries(hostService.getBusinessOf(userId).businessId());
+        return hostAccommodationQueryService.getHostSummaries(hostService.getBusinessOf(userId).businessId());
     }
 
 
@@ -147,7 +147,7 @@ public class HostAccommodationService {
      */
     @Transactional(readOnly = true)
     public HostAccommodationDetail getMyDetail(Long userId, Long accommodationId) {
-        return queryService.toHostDetail(loadOwned(accommodationId, userId), false);
+        return hostAccommodationQueryService.toHostDetail(loadOwned(accommodationId, userId), false);
     }
 
 
@@ -161,7 +161,7 @@ public class HostAccommodationService {
         Room room = roomRepository.save(Room.createInactive(accommodationId, request.name().trim(),
                 request.capacity(), request.maxCapacity(), request.extraPersonFee(), request.nightlyPrice()));
         List<String> imageUrls = replaceRoomImages(room.getId(), request.imageUrls());
-        return queryService.toRoomResponse(room, imageUrls);
+        return hostAccommodationQueryService.toRoomResponse(room, imageUrls);
     }
 
     //ACTIVE상태로 객실을 생성한다. 숙소 등록 시 함께 객실을 등록할 때 사용한다.
@@ -188,7 +188,7 @@ public class HostAccommodationService {
                 ? replaceRoomImages(roomId, request.imageUrls())
                 : roomImageRepository.findByRoomIdInOrderBySortOrderAsc(List.of(roomId)).stream()
                 .map(RoomImage::getImageUrl).toList();
-        return queryService.toRoomResponse(room, imageUrls);
+        return hostAccommodationQueryService.toRoomResponse(room, imageUrls);
     }
 
     /**
@@ -211,7 +211,7 @@ public class HostAccommodationService {
         room.changeStatus(request.status());
         List<String> imageUrls = roomImageRepository.findByRoomIdInOrderBySortOrderAsc(List.of(roomId)).stream()
                 .map(RoomImage::getImageUrl).toList();
-        return queryService.toRoomResponse(room, imageUrls);
+        return hostAccommodationQueryService.toRoomResponse(room, imageUrls);
     }
 
 

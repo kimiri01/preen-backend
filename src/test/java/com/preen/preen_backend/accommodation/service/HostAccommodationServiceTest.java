@@ -51,7 +51,7 @@ class HostAccommodationServiceTest {
 	@Mock private RoomRepository roomRepository;
 	@Mock private RoomImageRepository roomImageRepository;
 	@Mock private HostService hostService;
-	@Mock private AccommodationQueryService queryService;
+	@Mock private HostAccommodationQueryService hostAccommodationQueryService;
 	@Mock private AccommodationStatusHistoryRepository statusHistoryRepository;
 
 	@InjectMocks private HostAccommodationService service;
@@ -61,7 +61,7 @@ class HostAccommodationServiceTest {
 		MockitoAnnotations.openMocks(this);
 		when(hostService.getBusinessOf(HOST_USER_ID)).thenReturn(new BusinessInfo(BUSINESS_ID, HOST_USER_ID));
 		when(roomImageRepository.findByRoomIdInOrderBySortOrderAsc(List.of(ROOM_ID))).thenReturn(List.of());
-		when(queryService.toRoomResponse(any(Room.class), any())).thenAnswer(inv -> {
+		when(hostAccommodationQueryService.toRoomResponse(any(Room.class), any())).thenAnswer(inv -> {
 			Room room = inv.getArgument(0);
 			return new RoomResponse(room.getId(), room.getName(), room.getCapacity(), room.getMaxCapacity(),
 					room.getExtraPersonFee(), room.getNightlyPrice(), room.getStatus(), inv.getArgument(1));

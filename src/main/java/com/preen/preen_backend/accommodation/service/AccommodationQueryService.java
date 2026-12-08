@@ -2,21 +2,15 @@ package com.preen.preen_backend.accommodation.service;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.Comparator;
-import java.util.Set;
 import com.preen.preen_backend.accommodation.entity.*;
 import com.preen.preen_backend.accommodation.dto.*;
-import com.preen.preen_backend.accommodation.dto.RefundDtos.*;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.accommodation.repository.*;
 import com.preen.preen_backend.common.exception.BusinessException;
-import com.preen.preen_backend.host.service.HostService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -37,10 +31,10 @@ import com.preen.preen_backend.accommodation.repository.CategoryRepository;
 import com.preen.preen_backend.accommodation.repository.RegionRepository;
 import com.preen.preen_backend.accommodation.repository.RoomPriceRepository;
 import com.preen.preen_backend.common.response.PageResponse;
-import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.*;
+import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.AmenityResponse;
 import lombok.RequiredArgsConstructor;
 
-/** 카테고리·지역·숙소 "조회" 전용 서비스 */
+/** 카테고리·지역·편의시설과 공개 숙소 검색 "조회" 전용 서비스 */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -57,14 +51,8 @@ public class AccommodationQueryService {
 	private final RegionRepository regionRepository;
 	private final AccommodationRepository accommodationRepository;
 	private final AccommodationImageRepository accommodationImageRepository;
-	private final AccommodationAmenityRepository accommodationAmenityRepository;
-	private final RoomRepository roomRepository;
-	private final RoomImageRepository roomImageRepository;
 	private final AmenityRepository amenityRepository;
-	private final RefundPolicyRepository refundPolicyRepository;
 	private final RoomPriceRepository roomPriceRepository;
-	private final AccommodationStatusHistoryRepository accommodationStatusHistoryRepository;
-	private final RefundPolicyQueryService refundPolicyQueryService;
 
 	public List<CategoryResponse> getCategories() {
 		return categoryRepository.findAllByOrderBySortOrderAsc().stream()
@@ -175,109 +163,4 @@ public class AccommodationQueryService {
 				minPrices.get(a.getId()));
 		return accommodations.stream().map(mapper).toList();
 	}
-
-
-	/** 호스트의 내 숙소 목록. 공개 상태와 관계없이 모두, 최근 등록순. */
-
-	public List<HostAccommodationSummary> getHostSummaries(Long hostBusinessId) {
-		List<Accommodation> accommodations =
-				accommodationRepository.findByHostBusinessIdOrderByIdDesc(hostBusinessId);
-		if (accommodations.isEmpty()) {
-			return List.of();
-		}
-
-		List<Long> ids = accommodations.stream().map(Accommodation::getId).toList();
-		Map<Long, AccommodationSummaryResponse> summaries = toSummaries(accommodations).stream()
-				.collect(Collectors.toMap(AccommodationSummaryResponse::id, Function.identity()));
-		Map<Long, List<Room>> roomsByAccommodation = roomRepository.findByAccommodationIdIn(ids).stream()
-				.collect(Collectors.groupingBy(Room::getAccommodationId));
-		Set<Long> withPolicy = refundPolicyRepository.findByAccommodationIdInAndActiveTrue(ids).stream()
-				.map(RefundPolicy::getAccommodationId)
-				.collect(Collectors.toSet());
-
-		return accommodations.stream()
-				.map(a -> toHostSummary(
-						a,
-						summaries.get(a.getId()),
-						roomsByAccommodation.getOrDefault(a.getId(), List.of()),
-						withPolicy.contains(a.getId())))
-				.toList();
-	}
-
-	private HostAccommodationSummary toHostSummary(Accommodation a, AccommodationSummaryResponse r,
-												   List<Room> rooms, boolean hasPolicy) {
-		int activeRooms = (int) rooms.stream().filter(Room::isActive).count();
-		boolean publishable = activeRooms > 0 && hasPolicy;
-
-		return new HostAccommodationSummary(
-				a.getId(), a.getName(), a.getAddress(),
-				a.getRegionId(), r.regionName(),
-				a.getCategoryId(), r.categoryName(),
-				r.thumbnailUrl(), a.getListingStatus(),
-				rooms.size(), activeRooms, hasPolicy, publishable);
-	}
-
-
-	public HostAccommodationDetail toHostDetail(Accommodation accommodation, boolean activeRoomsOnly) {
-		Long id = accommodation.getId();
-		List<String> imageUrls = accommodationImageRepository.findByAccommodationIdOrderBySortOrderAsc(id)
-				.stream()
-				.map(AccommodationImage::getImageUrl)
-				.toList();
-
-		List<Long> amenityIds = accommodationAmenityRepository.findByAccommodationId(id)
-				.stream()
-				.map(AccommodationAmenity::getAmenityId).toList();
-		List<AmenityResponse> amenities = amenityRepository.findAllById(amenityIds)
-				.stream()
-				.sorted(Comparator.comparing(Amenity::getId))
-				.map(a -> new AmenityResponse(a.getId(), a.getName()))
-				.toList();
-		List<Room> rooms = roomRepository.findByAccommodationIdOrderByIdAsc(id)
-				.stream()
-				.filter(r -> !activeRoomsOnly || r.isActive() )
-				.toList();
-
-		Map<Long, List<String>> roomImages = rooms.isEmpty() ? Map.of()
-				: roomImageRepository.findByRoomIdInOrderBySortOrderAsc(
-						rooms.stream().map(Room::getId).toList())
-				.stream()
-				.collect(Collectors.groupingBy(RoomImage::getRoomId,
-						Collectors.mapping(RoomImage::getImageUrl, Collectors.toList())));
-		return new HostAccommodationDetail(
-
-				id, accommodation.getName(), accommodation.getDescription(), accommodation.getAddress(),
-				accommodation.getRegionId(),
-				regionRepository.findById(accommodation.getRegionId()).map(Region::getName).orElse(null),
-				accommodation.getCategoryId(),
-				categoryRepository.findById(accommodation.getCategoryId()).map(AccommodationCategory::getName)
-						.orElse(null),
-				accommodation.getLatitude(), accommodation.getLongitude(),
-				accommodation.getCheckInTime(), accommodation.getCheckOutTime(),
-				accommodation.getListingStatus(), findStatusReason(accommodation), imageUrls, amenities,
-				rooms.stream().map(r -> toRoomResponse(r, roomImages.getOrDefault(r.getId(), List.of()))).toList(),
-				refundPolicyQueryService.getActiveRefundPolicy(id).orElse(null));
-
-	}
-
-	/** 반려·정지된 숙소면 관리자가 남긴 가장 최근 사유를, 그 밖의 상태면 null을 돌려준다. */
-	private String findStatusReason(Accommodation accommodation) {
-		ListingStatus status = accommodation.getListingStatus();
-		boolean hasAdminReason = status == ListingStatus.REJECTED || status == ListingStatus.SUSPENDED;
-		if (!hasAdminReason) {
-			return null;
-		}
-		return accommodationStatusHistoryRepository
-				.findFirstByAccommodationIdAndNewStatusOrderByIdDesc(accommodation.getId(), status)
-				.map(AccommodationStatusHistory::getReason)
-				.orElse(null);
-	}
-
-
-	public RoomResponse toRoomResponse(Room room, List<String> imageUrls) {
-		return new RoomResponse(room.getId(), room.getName(), room.getCapacity(), room.getMaxCapacity(),
-				room.getExtraPersonFee(), room.getNightlyPrice(), room.getStatus(), imageUrls);
-	}
-
-
 }
