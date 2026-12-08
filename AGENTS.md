@@ -24,7 +24,7 @@
 
 | 파일 | 하는 일 |
 | --- | --- |
-| `src/test/java/com/preen/preen_backend/ArchitectureTest.java` | ArchUnit 구조 검사: common→기능 의존 금지, enum 필드 `@Enumerated(EnumType.STRING)` 필수, `@Entity`는 `entity/` 패키지, 새 코드에서 `ResponseStatusException` 금지 |
+| `src/test/java/com/preen/preen_backend/ArchitectureTest.java` | ArchUnit 구조 검사: common→기능 의존 금지, 기능끼리 순환 의존 금지, enum 필드 `@Enumerated(EnumType.STRING)` 필수, `@Entity`는 `entity/` 패키지, 새 코드에서 `ResponseStatusException` 금지 |
 | `.editorconfig` | 줄바꿈(LF), 파일 끝 빈 줄 (IntelliJ·VS Code 공통). Java 들여쓰기는 파일마다 기존 방식을 따른다 |
 | `.gemini/settings.json` | Gemini CLI가 이 AGENTS.md를 읽도록 설정 |
 
@@ -47,6 +47,9 @@ com.preen.preen_backend
 - Entity는 모든 기능에서 `<기능>/entity/`에 만든다. `domain/` 폴더는 쓰지 않는다. (예전에 `domain/`을 쓰던 `accommodation`, `inventory`, `reservation`도 `entity/`로 옮겼다)
 - `common`은 기능 패키지를 import하지 않는다.
 - 기능끼리 직접 의존은 최소화한다. 다른 기능의 Entity가 필요하면 Entity 대신 ID(`Long`)를 넘긴다.
+- 기능끼리 서로 import하는 순환을 만들지 않는다. 의존은 한 방향으로만 둔다 (예: `payment` → `reservation`).
+  반대 방향이 필요하면 필요한 쪽 기능에 인터페이스를 두고 다른 기능이 구현한다. 본보기: `reservation/service/RefundInfoProvider`, `PaidAtProvider`(`payment`가 구현).
+  순환은 컴파일도 되고 서버도 켜지지만, Bean끼리 서로 주입받는 순간 서버가 켜지지 않는다.
 
 ## 2. 이름 규칙
 
