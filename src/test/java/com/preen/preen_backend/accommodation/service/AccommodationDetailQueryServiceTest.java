@@ -22,15 +22,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.BeanUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
-import com.preen.preen_backend.accommodation.domain.AccommodationCategory;
-import com.preen.preen_backend.accommodation.domain.AccommodationImage;
-import com.preen.preen_backend.accommodation.domain.Amenity;
-import com.preen.preen_backend.accommodation.domain.Region;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
+import com.preen.preen_backend.accommodation.entity.AccommodationCategory;
+import com.preen.preen_backend.accommodation.entity.AccommodationImage;
+import com.preen.preen_backend.accommodation.entity.Amenity;
+import com.preen.preen_backend.accommodation.entity.Region;
 import com.preen.preen_backend.accommodation.dto.AccommodationDetailResponse;
-import com.preen.preen_backend.accommodation.dto.RefundPolicyResponse;
-import com.preen.preen_backend.accommodation.dto.RefundRule;
+import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundPolicyResponse;
+import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundRule;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
@@ -177,7 +177,7 @@ class AccommodationDetailQueryServiceTest {
 				"조용한 한옥 숙소입니다.", "서울 종로구 계동길 1", BigDecimal.ZERO, BigDecimal.ZERO,
 				LocalTime.of(15, 0), LocalTime.of(11, 0), LocalDateTime.of(2026, 11, 1, 0, 0));
 		ReflectionTestUtils.setField(accommodation, "id", ACCOMMODATION_ID); // id는 DB가 만들기 때문에 직접 넣어 줍니다
-		accommodation.changeListingStatus(status);
+		ReflectionTestUtils.setField(accommodation, "listingStatus", status);
 		return accommodation;
 	}
 

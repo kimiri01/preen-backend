@@ -16,6 +16,7 @@ import com.preen.preen_backend.payment.client.TossPaymentClient.Approval;
 import com.preen.preen_backend.payment.dto.PaymentDtos.ConfirmRequest;
 import com.preen.preen_backend.payment.entity.Payment;
 import com.preen.preen_backend.payment.entity.Payment.Status;
+import com.preen.preen_backend.payment.entity.PaymentLog.EventType;
 import com.preen.preen_backend.payment.exception.PaymentErrorCode;
 import com.preen.preen_backend.payment.repository.PaymentRepository;
 import com.preen.preen_backend.payment.repository.PaymentReservationRepository;
@@ -35,7 +36,9 @@ class PaymentCommandServiceTest {
     private final PaymentRepository payments = mock(PaymentRepository.class);
     private final PaymentReservationRepository reservations = mock(PaymentReservationRepository.class);
     private final TossPaymentClient toss = mock(TossPaymentClient.class);
-    private final PaymentCommandService service = new PaymentCommandService(reservations, payments, toss);
+    private final PaymentLogCommandService paymentLogs = mock(PaymentLogCommandService.class);
+    private final PaymentCommandService service =
+            new PaymentCommandService(reservations, payments, toss, paymentLogs);
     private final Payment payment = Payment.prepareTossPayment(RESERVATION_ID, "order-123", AMOUNT);
     private final ConfirmRequest request = new ConfirmRequest(payment.getOrderId(), "payment-key", AMOUNT);
 
@@ -59,6 +62,7 @@ class PaymentCommandServiceTest {
         assertError(PaymentErrorCode.PAYMENT_TOSS_REJECTED, () -> service.confirmPayment(USER_ID, request));
 
         assertEquals(Status.FAILED, payment.getStatus());
+        verify(paymentLogs).record(payment.getId(), EventType.CONFIRM_REJECTED, "PAYMENT_TOSS_REJECTED");
         assertNotEquals(request.orderId(), service.preparePayment(USER_ID, RESERVATION_ID).orderId());
     }
 
@@ -72,6 +76,7 @@ class PaymentCommandServiceTest {
         assertError(PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE, () -> service.confirmPayment(USER_ID, request));
         assertEquals(Status.READY, payment.getStatus());
         assertEquals(request.paymentKey(), payment.getPaymentKey());
+        verify(paymentLogs).record(payment.getId(), EventType.CONFIRM_UNKNOWN, "PAYMENT_TOSS_RESULT_UNAVAILABLE");
         assertError(PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE,
                 () -> service.preparePayment(USER_ID, RESERVATION_ID));
 

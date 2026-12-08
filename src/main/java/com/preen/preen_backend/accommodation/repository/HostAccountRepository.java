@@ -1,12 +1,14 @@
 package com.preen.preen_backend.accommodation.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
 
 /**
  * [kny] 숙소 등록 전에 "이 회원이 호스트인지, 승인된 사업자가 있는지" 확인하는 조회 전용 저장소.
@@ -30,11 +32,36 @@ public interface HostAccountRepository extends JpaRepository<Accommodation, Long
 			""", nativeQuery = true)
 	Optional<Long> findApprovedHostBusinessId(@Param("userId") Long userId);
 
-	/** 숙소의 사업자 주인이 이 회원이면 1, 아니면 0 (예약 시 본인 숙소 예약 차단용) */
+	/** 사업자 ID 목록의 사업자명 (관리자 숙소 목록용) */
 	@Query(value = """
-			SELECT COUNT(*) FROM accommodations a
-			JOIN host_businesses hb ON hb.id = a.host_business_id
-			WHERE a.id = :accommodationId AND hb.host_user_id = :userId
+			SELECT hb.id AS id, hb.business_name AS businessName FROM host_businesses hb
+			WHERE hb.id IN (:hostBusinessIds)
 			""", nativeQuery = true)
-	long countOwnedBy(@Param("accommodationId") Long accommodationId, @Param("userId") Long userId);
+	List<BusinessNameView> findBusinessNames(@Param("hostBusinessIds") Collection<Long> hostBusinessIds);
+
+	/** 사업자 한 곳의 사업자명·사업자등록번호 (관리자 숙소 상세용) */
+	@Query(value = """
+			SELECT hb.business_name AS businessName, hb.business_registration_no AS businessRegistrationNo
+			FROM host_businesses hb
+			WHERE hb.id = :hostBusinessId
+			""", nativeQuery = true)
+	Optional<BusinessView> findBusiness(@Param("hostBusinessId") Long hostBusinessId);
+
+	/** 사업자를 등록한 호스트 회원 ID (관리자 숙소 상태 이력에서 호스트가 바꾼 건을 가릴 때 쓴다) */
+	@Query(value = "SELECT hb.host_user_id FROM host_businesses hb WHERE hb.id = :hostBusinessId", nativeQuery = true)
+	Optional<Long> findHostUserId(@Param("hostBusinessId") Long hostBusinessId);
+
+	/** 사업자명·사업자등록번호 */
+	interface BusinessView {
+		String getBusinessName();
+
+		String getBusinessRegistrationNo();
+	}
+
+	/** 사업자 ID와 사업자명 */
+	interface BusinessNameView {
+		Long getId();
+
+		String getBusinessName();
+	}
 }

@@ -1,5 +1,7 @@
 package com.preen.preen_backend.accommodation.dto;
 
+import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundPolicyResponse;
+
 import java.time.LocalTime;
 import java.util.List;
 

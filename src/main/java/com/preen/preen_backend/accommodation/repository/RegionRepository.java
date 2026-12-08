@@ -4,7 +4,7 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.preen.preen_backend.accommodation.domain.Region;
+import com.preen.preen_backend.accommodation.entity.Region;
 
 public interface RegionRepository extends JpaRepository<Region, Long> {
 

@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class AccessTokenIssuer {
     static final String ISSUER = "preen-backend";
-    private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(60);
+    public static final Duration TOKEN_LIFETIME = Duration.ofMinutes(60);
 
     private final JwtEncoder encoder;
     private final Clock clock;

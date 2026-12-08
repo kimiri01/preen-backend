@@ -65,6 +65,29 @@ public class TossPaymentClient {
         return requireCompletedPayment(request, approval);
     }
 
+    // 결제를 cancelAmount만큼 취소합니다. 같은 idempotencyKey로 다시 부르면 토스가 처음 결과를 돌려줍니다.
+    public void cancel(String paymentKey, BigDecimal cancelAmount, String cancelReason, String idempotencyKey) {
+        String secretKey = testSecretKey();
+        CancelResult result;
+        try {
+            result = restClient.post()
+                    .uri("/v1/payments/{paymentKey}/cancel", paymentKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .headers(headers -> headers.setBasicAuth(secretKey, ""))
+                    .header("Idempotency-Key", idempotencyKey)
+                    .body(new CancelBody(cancelReason, cancelAmount.longValueExact()))
+                    .retrieve()
+                    .body(CancelResult.class);
+        } catch (RestClientException error) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_CANCEL_FAILED);
+        }
+        boolean cancelled = result != null
+                && ("CANCELED".equals(result.status()) || "PARTIAL_CANCELED".equals(result.status()));
+        if (!cancelled) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_CANCEL_FAILED);
+        }
+    }
+
     private String testSecretKey() {
         String secretKey = properties.secretKey();
         // 현재 연동 검증에는 주문서형 테스트 키를 사용한다.
@@ -105,4 +128,8 @@ public class TossPaymentClient {
             String status,
             OffsetDateTime approvedAt
     ) {}
+
+    private record CancelBody(String cancelReason, long cancelAmount) {}
+
+    private record CancelResult(String paymentKey, String status) {}
 }

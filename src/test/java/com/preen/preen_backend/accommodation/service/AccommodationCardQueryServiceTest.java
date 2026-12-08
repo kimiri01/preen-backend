@@ -27,9 +27,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
-import com.preen.preen_backend.accommodation.domain.AccommodationCategory;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
+import com.preen.preen_backend.accommodation.entity.AccommodationCategory;
 import com.preen.preen_backend.accommodation.dto.AccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.CategoryAccommodationsResponse;
 import com.preen.preen_backend.accommodation.repository.AccommodationCardRepository;
@@ -183,7 +183,7 @@ class AccommodationCardQueryServiceTest {
 		Accommodation accommodation = Accommodation.create(100L, 1L, 1L, "숙소" + id, null, "주소", null, null,
 				LocalTime.of(15, 0), LocalTime.of(11, 0), LocalDateTime.of(2026, 11, 1, 0, 0));
 		ReflectionTestUtils.setField(accommodation, "id", id);
-		accommodation.changeListingStatus(ListingStatus.LISTED);
+		ReflectionTestUtils.setField(accommodation, "listingStatus", ListingStatus.LISTED);
 		return accommodation;
 	}
 

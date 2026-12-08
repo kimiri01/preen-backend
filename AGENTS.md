@@ -24,7 +24,7 @@
 
 | 파일 | 하는 일 |
 | --- | --- |
-| `src/test/java/com/preen/preen_backend/ArchitectureTest.java` | ArchUnit 구조 검사: common→기능 의존 금지, enum 필드 `@Enumerated(EnumType.STRING)` 필수, 새 `@Entity`는 `entity/` 패키지, 새 코드에서 `ResponseStatusException` 금지 |
+| `src/test/java/com/preen/preen_backend/ArchitectureTest.java` | ArchUnit 구조 검사: common→기능 의존 금지, enum 필드 `@Enumerated(EnumType.STRING)` 필수, `@Entity`는 `entity/` 패키지, 새 코드에서 `ResponseStatusException` 금지 |
 | `.editorconfig` | 줄바꿈(LF), 파일 끝 빈 줄 (IntelliJ·VS Code 공통). Java 들여쓰기는 파일마다 기존 방식을 따른다 |
 | `.gemini/settings.json` | Gemini CLI가 이 AGENTS.md를 읽도록 설정 |
 
@@ -37,14 +37,14 @@ com.preen.preen_backend
     ├── controller/   HTTP 요청을 받고 Service를 호출해 ApiResponse로 반환
     ├── service/      업무 규칙, 검증, 트랜잭션
     ├── repository/   Spring Data JPA
-    ├── entity/       JPA Entity (새 기능은 항상 entity/)
+    ├── entity/       JPA Entity
     ├── dto/          요청·응답 record
     ├── exception/    <기능>ErrorCode enum
     ├── config/       기능 전용 설정, SecurityRuleContributor 구현체
     └── event/        메일 같은 부가 작업의 Event·Listener
 ```
 
-- 새 기능의 Entity는 `<기능>/entity/`에 만든다. 이미 `domain/`을 쓰는 기존 기능(`accommodation`, `inventory`, `reservation`)은 옮기거나 이름을 바꾸지 않고, 그 기능에 Entity를 추가할 때만 기존 `domain/` 폴더에 둔다.
+- Entity는 모든 기능에서 `<기능>/entity/`에 만든다. `domain/` 폴더는 쓰지 않는다. (예전에 `domain/`을 쓰던 `accommodation`, `inventory`, `reservation`도 `entity/`로 옮겼다)
 - `common`은 기능 패키지를 import하지 않는다.
 - 기능끼리 직접 의존은 최소화한다. 다른 기능의 Entity가 필요하면 Entity 대신 ID(`Long`)를 넘긴다.
 
@@ -126,6 +126,24 @@ throw new ResponseStatusException(HttpStatus.NOT_FOUND, "예약 없음");
 public record ReservationResponse(Long id, String accommodationName, LocalDate checkIn) {
     public static ReservationResponse of(Reservation reservation, String accommodationName) {
         return new ReservationResponse(reservation.getId(), accommodationName, reservation.getCheckIn());
+    }
+}
+```
+
+### 날짜와 시각 (한국 시간 기준)
+
+- 현재 시각·날짜는 한국 시간으로 만든다: `LocalDateTime.now(KST)`, `LocalDate.now(KST)` (`KST = ZoneId.of("Asia/Seoul")`). 서버 시작 시 JVM 기본 시간대도 `Asia/Seoul`로 고정하지만(`PreenBackendApplication`), 배포 서버가 UTC여도 어긋나지 않도록 코드에서도 시간대를 명시한다.
+- 응답 DTO의 시각은 `OffsetDateTime`으로 `+09:00`을 붙여 보낸다 (예: `2026-12-07T12:15:00+09:00`). Entity의 `LocalDateTime`은 `atOffset(ZoneOffset.ofHours(9))`로 바꾼다 (본보기: `ReservationDtos.toKst`).
+- 날짜만 있는 값(체크인·체크아웃 등)은 `LocalDate`(`2026-12-07`) 그대로 보낸다.
+- `BaseCreatedEntity`의 `createdAt`(`Instant`)은 UTC(`...Z`)로 나간다. 프론트 `formatDateTime`이 `+09:00`·`Z`·시간대 없는 값을 모두 한국 시간으로 보여 주므로 그대로 보내도 된다.
+
+```java
+// 예시 코드
+public record ReservationResponse(Long id, OffsetDateTime createdAt) {
+    private static final ZoneOffset KST = ZoneOffset.ofHours(9);
+
+    public static ReservationResponse of(Reservation reservation) {
+        return new ReservationResponse(reservation.getId(), reservation.getCreatedAt().atOffset(KST));
     }
 }
 ```

@@ -5,11 +5,11 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.AccommodationCategory;
-import com.preen.preen_backend.accommodation.domain.AccommodationImage;
-import com.preen.preen_backend.accommodation.domain.Amenity;
-import com.preen.preen_backend.accommodation.domain.Region;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.accommodation.entity.AccommodationCategory;
+import com.preen.preen_backend.accommodation.entity.AccommodationImage;
+import com.preen.preen_backend.accommodation.entity.Amenity;
+import com.preen.preen_backend.accommodation.entity.Region;
 import com.preen.preen_backend.accommodation.dto.AccommodationDetailResponse;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.common.exception.BusinessException;
@@ -18,7 +18,6 @@ import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.AmenityRepository;
 import com.preen.preen_backend.accommodation.repository.CategoryRepository;
 import com.preen.preen_backend.accommodation.repository.RegionRepository;
-import com.preen.preen_backend.accommodation.dto.RefundPolicyResponse;
 import lombok.RequiredArgsConstructor;
 
 /**

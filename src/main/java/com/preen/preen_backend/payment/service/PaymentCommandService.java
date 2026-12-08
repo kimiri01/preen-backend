@@ -8,6 +8,7 @@ import com.preen.preen_backend.payment.dto.PaymentDtos.PrepareResponse;
 import com.preen.preen_backend.payment.dto.PaymentDtos.ConfirmResponse;
 import com.preen.preen_backend.payment.entity.Payment;
 import com.preen.preen_backend.payment.entity.Payment.Status;
+import com.preen.preen_backend.payment.entity.PaymentLog.EventType;
 import com.preen.preen_backend.payment.exception.PaymentErrorCode;
 import com.preen.preen_backend.payment.repository.PaymentRepository;
 import com.preen.preen_backend.payment.repository.PaymentReservationRepository;
@@ -25,9 +26,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class PaymentCommandService {
+    /** 날짜·시각은 서버 시간대와 상관없이 한국 시간으로 계산한다. */
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
     private final PaymentReservationRepository reservations;
     private final PaymentRepository payments;
     private final TossPaymentClient tossPaymentClient;
+    private final PaymentLogCommandService paymentLogs;
 
     @Transactional
     public PrepareResponse preparePayment(long userId, long reservationId) {
@@ -92,7 +97,7 @@ public class PaymentCommandService {
 
         Approval approval = resolveApproval(payment, request);
         payment.markPaid(approval.paymentKey(),
-                approval.approvedAt().atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime());
+                approval.approvedAt().atZoneSameInstant(KST).toLocalDateTime());
         reservations.confirmReservation(reservationId, userId, inventoryIds);
         return confirmedResponse(payment);
     }
@@ -104,16 +109,20 @@ public class PaymentCommandService {
         }
 
         try {
-            return attemptedKey == null
+            Approval approval = attemptedKey == null
                     ? tossPaymentClient.confirm(request)
                     : tossPaymentClient.lookupCompletedPayment(request);
+            paymentLogs.record(payment.getId(), EventType.CONFIRM_DONE, null);
+            return approval;
         } catch (BusinessException error) {
             if (error.getErrorCode() == PaymentErrorCode.PAYMENT_TOSS_REJECTED) {
                 payment.markFailed();
+                paymentLogs.record(payment.getId(), EventType.CONFIRM_REJECTED, error.getErrorCode().name());
                 throw new ApprovalOutcomeException(PaymentErrorCode.PAYMENT_TOSS_REJECTED);
             }
             if (error.getErrorCode() == PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE) {
                 payment.rememberApprovalAttempt(request.paymentKey());
+                paymentLogs.record(payment.getId(), EventType.CONFIRM_UNKNOWN, error.getErrorCode().name());
                 throw new ApprovalOutcomeException(PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE);
             }
             throw error;
@@ -128,13 +137,13 @@ public class PaymentCommandService {
     }
 
     private ConfirmResponse confirmedResponse(Payment payment) {
-        OffsetDateTime approvedAt = payment.getPaidAt().atZone(ZoneId.systemDefault()).toOffsetDateTime();
+        OffsetDateTime approvedAt = payment.getPaidAt().atZone(KST).toOffsetDateTime();
         return new ConfirmResponse(payment.getReservationId(), payment.getOrderId(),
                 payment.getAmount(), "CONFIRMED", approvedAt);
     }
 
     private void validateReservationPayable(PaymentReservation reservation) {
-        if (!reservation.holdExpiresAt().isAfter(LocalDateTime.now())) {
+        if (!reservation.holdExpiresAt().isAfter(LocalDateTime.now(KST))) {
             throw new BusinessException(PaymentErrorCode.PAYMENT_RESERVATION_EXPIRED);
         }
         if (!"PENDING".equals(reservation.status())) {
