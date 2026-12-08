@@ -9,6 +9,7 @@ import com.preen.preen_backend.reservation.entity.Reservation.Status;
 import com.preen.preen_backend.reservation.service.ReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,6 +24,7 @@ public class ReservationController {
      * 예약 생성 (PENDING + 재고 선점). 응답의 holdExpiresAt까지 결제해야 한다.
      */
     @PostMapping("/api/reservations")
+    @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ReservationResponse> create(@AuthenticationPrincipal AuthenticatedUser authUser,
                                                    @Valid @RequestBody CreateRequest request) {
         return ApiResponse.ok(reservationService.create(authUser.userId(), request));
