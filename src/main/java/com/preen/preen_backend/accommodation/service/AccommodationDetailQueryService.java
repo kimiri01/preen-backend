@@ -34,7 +34,7 @@ public class AccommodationDetailQueryService {
 	private final RegionRepository regionRepository;
 	private final AccommodationImageRepository accommodationImageRepository;
 	private final AmenityRepository amenityRepository;
-	private final AccommodationQueryService accommodationQueryService;
+	private final RefundPolicyQueryService refundPolicyQueryService;
 
 	/** 공개(LISTED) 숙소만 보여 줍니다. 없거나 숨김이면 404입니다. */
 	public AccommodationDetailResponse getDetail(Long id) {
@@ -69,7 +69,7 @@ public class AccommodationDetailQueryService {
 				amenities,
 				accommodation.getCheckInTime(),
 				accommodation.getCheckOutTime(),
-				accommodationQueryService.getActiveRefundPolicy(id).orElse(null)
+				refundPolicyQueryService.getActiveRefundPolicy(id).orElse(null)
 				);
 	}
 }

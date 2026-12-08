@@ -4,7 +4,7 @@ import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundPolicyResponse
 import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundRule;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.service.AccommodationOwnerQueryService;
-import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.RefundPolicyQueryService;
 import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.auth.service.UserProfileQueryService;
 import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
@@ -53,9 +53,9 @@ public class ReservationCommandService {
     private final ReservationPriceItemRepository priceItemRepository;
     private final ReservationStatusHistoryRepository historyRepository;
     private final UserProfileQueryService userProfileQueryService;
-    private final AccommodationQueryService accommodationQueryService;
     private final RoomQueryService roomQueryService;
     private final AccommodationOwnerQueryService accommodationOwnerQueryService;
+    private final RefundPolicyQueryService refundPolicyQueryService;
     private final InventoryService inventoryService;
     private final PaymentRefunder paymentRefunder;
     private final ReservationQueryService reservationQueryService;
@@ -93,7 +93,7 @@ public class ReservationCommandService {
         if (request.guestCount() > room.maxCapacity()) {
             throw new BusinessException(ReservationErrorCode.GUEST_COUNT_EXCEEDED);
         }
-        RefundPolicyResponse policy = accommodationQueryService.getActiveRefundPolicy(room.accommodationId())
+        RefundPolicyResponse policy = refundPolicyQueryService.getActiveRefundPolicy(room.accommodationId())
                 .orElseThrow(() -> new BusinessException(ReservationErrorCode.ROOM_NOT_AVAILABLE));
 
         String guestName = request.guestName() != null ? request.guestName().trim() : me.name();

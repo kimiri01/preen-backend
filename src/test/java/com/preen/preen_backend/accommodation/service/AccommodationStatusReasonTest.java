@@ -50,6 +50,7 @@ class AccommodationStatusReasonTest {
 	@Mock private RegionRepository regionRepository;
 	@Mock private CategoryRepository categoryRepository;
 	@Mock private RefundPolicyRepository refundPolicyRepository;
+	@Mock private RefundPolicyQueryService refundPolicyQueryService;
 
 	@InjectMocks private AccommodationQueryService service;
 

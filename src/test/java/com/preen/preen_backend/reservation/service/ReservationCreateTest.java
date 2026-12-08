@@ -12,7 +12,7 @@ import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundPolicyResponse
 import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundRule;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.service.AccommodationOwnerQueryService;
-import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.RefundPolicyQueryService;
 import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.auth.service.UserProfileQueryService;
 import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
@@ -59,9 +59,9 @@ class ReservationCreateTest {
     @Mock private ReservationPriceItemRepository priceItemRepository;
     @Mock private ReservationStatusHistoryRepository historyRepository;
     @Mock private UserProfileQueryService userProfileQueryService;
-    @Mock private AccommodationQueryService accommodationQueryService;
     @Mock private RoomQueryService roomQueryService;
     @Mock private AccommodationOwnerQueryService accommodationOwnerQueryService;
+    @Mock private RefundPolicyQueryService refundPolicyQueryService;
     @Mock private InventoryService inventoryService;
     @Mock private PaymentRefunder paymentRefunder;
     @Mock private RefundInfoProvider refundInfoProvider;
@@ -77,7 +77,7 @@ class ReservationCreateTest {
         ReservationQueryService queryService = new ReservationQueryService(reservationRepository,
                 priceItemRepository, roomQueryService, refundInfoProvider, paidAtProvider, objectMapper);
         service = new ReservationCommandService(reservationRepository, priceItemRepository, historyRepository,
-                userProfileQueryService, accommodationQueryService, roomQueryService, accommodationOwnerQueryService,
+                userProfileQueryService, roomQueryService, accommodationOwnerQueryService, refundPolicyQueryService,
                 inventoryService, paymentRefunder, queryService,
                 new ReservationProperties(Duration.ofMinutes(10)), objectMapper);
 
@@ -86,7 +86,7 @@ class ReservationCreateTest {
                 .thenReturn(Optional.of(new UserProfile("홍길동", "010-1111-2222", LocalDate.of(1990, 1, 1))));
         when(roomQueryService.getRoomInfo(ROOM_ID)).thenReturn(room(true));
         when(accommodationOwnerQueryService.isOwnedBy(ACCOMMODATION_ID, USER_ID)).thenReturn(false);
-        when(accommodationQueryService.getActiveRefundPolicy(ACCOMMODATION_ID)).thenReturn(Optional.of(
+        when(refundPolicyQueryService.getActiveRefundPolicy(ACCOMMODATION_ID)).thenReturn(Optional.of(
                 new RefundPolicyResponse(1L, "v1", "환불 규정", List.of(new RefundRule(0, BigDecimal.ZERO)))));
         when(reservationRepository.save(any(Reservation.class))).thenAnswer(invocation -> {
             Reservation saved = invocation.getArgument(0);

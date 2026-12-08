@@ -62,9 +62,9 @@ public class AccommodationQueryService {
 	private final RoomImageRepository roomImageRepository;
 	private final AmenityRepository amenityRepository;
 	private final RefundPolicyRepository refundPolicyRepository;
-	private final RefundPolicyRuleRepository refundPolicyRuleRepository;
 	private final RoomPriceRepository roomPriceRepository;
 	private final AccommodationStatusHistoryRepository accommodationStatusHistoryRepository;
+	private final RefundPolicyQueryService refundPolicyQueryService;
 
 	public List<CategoryResponse> getCategories() {
 		return categoryRepository.findAllByOrderBySortOrderAsc().stream()
@@ -256,7 +256,7 @@ public class AccommodationQueryService {
 				accommodation.getCheckInTime(), accommodation.getCheckOutTime(),
 				accommodation.getListingStatus(), findStatusReason(accommodation), imageUrls, amenities,
 				rooms.stream().map(r -> toRoomResponse(r, roomImages.getOrDefault(r.getId(), List.of()))).toList(),
-				getActiveRefundPolicy(id).orElse(null));
+				refundPolicyQueryService.getActiveRefundPolicy(id).orElse(null));
 
 	}
 
@@ -277,22 +277,6 @@ public class AccommodationQueryService {
 	public RoomResponse toRoomResponse(Room room, List<String> imageUrls) {
 		return new RoomResponse(room.getId(), room.getName(), room.getCapacity(), room.getMaxCapacity(),
 				room.getExtraPersonFee(), room.getNightlyPrice(), room.getStatus(), imageUrls);
-	}
-
-
-	/** 현재 적용 중인 환불정책과 규칙 (일수 내림차순). */
-	public Optional<RefundPolicyResponse> getActiveRefundPolicy(Long accommodationId) {
-		return refundPolicyRepository.findFirstByAccommodationIdAndActiveTrueOrderByIdDesc(accommodationId)
-				.map(this::toPolicyResponse);
-	}
-
-
-	public RefundPolicyResponse toPolicyResponse(RefundPolicy policy) {
-		List<RefundRule> rules = refundPolicyRuleRepository
-				.findByRefundPolicyIdOrderByDaysBeforeDesc(policy.getId()).stream()
-				.map(r -> new RefundRule(r.getDaysBefore(), r.getRefundRate()))
-				.toList();
-		return new RefundPolicyResponse(policy.getId(), policy.getVersion(), policy.getPolicyText(), rules);
 	}
 
 
