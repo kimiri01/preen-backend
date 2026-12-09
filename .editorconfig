@@ -1,0 +1,16 @@
+# IntelliJ와 VS Code(EditorConfig 확장)가 함께 읽는 기본 편집 설정입니다.
+# Java 파일은 기존 파일마다 탭/공백 4칸이 섞여 있어서 들여쓰기는 강제하지 않습니다.
+# (수정하는 파일의 기존 들여쓰기를 따릅니다)
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+
+[*.{yml,yaml,json}]
+indent_style = space
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
