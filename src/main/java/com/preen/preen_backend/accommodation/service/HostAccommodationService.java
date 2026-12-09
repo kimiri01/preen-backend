@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.*;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -23,6 +24,9 @@ import java.util.Set;
 @RequiredArgsConstructor
 @Transactional
 public class HostAccommodationService {
+    /** 날짜·시각은 서버 시간대와 상관없이 한국 시간으로 계산한다. */
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
 
 
     private final AccommodationRepository accommodationRepository;
@@ -37,6 +41,7 @@ public class HostAccommodationService {
     private final RefundPolicyRuleRepository refundPolicyRuleRepository;
     private final HostService hostService;
     private final AccommodationQueryService queryService;
+    private final AccommodationStatusHistoryRepository statusHistoryRepository;
 
 
     // ---------- 숙소 ----------
@@ -52,7 +57,7 @@ public class HostAccommodationService {
         Accommodation accommodation = accommodationRepository.save(Accommodation.create(
                 businessId, request.regionId(), request.categoryId(), request.name().trim(), request.description(),
                 request.address().trim(), request.latitude(), request.longitude(),
-                request.checkInTime(), request.checkOutTime(), LocalDateTime.now()));
+                request.checkInTime(), request.checkOutTime(), LocalDateTime.now(KST)));
         replaceImages(accommodation.getId(), request.imageUrls());
         replaceAmenities(accommodation.getId(), request.amenityIds());
         request.rooms().forEach(r -> createRoom(accommodation.getId(), r));
@@ -86,22 +91,33 @@ public class HostAccommodationService {
     public ListingStatusResponse requestReview(Long userId, Long accommodationId) {
         Accommodation accommodation = loadOwnedForUpdate(accommodationId, userId);
         assertReadyToList(accommodationId);
+        Accommodation.ListingStatus before = accommodation.getListingStatus();
         accommodation.requestReview();
-        return ListingStatusResponse.of(accommodation);
+        return recordStatusHistory(accommodation, before, userId);
     }
 
     /** 숨김 (LISTED → HIDDEN) */
     public ListingStatusResponse hide(Long userId, Long accommodationId) {
         Accommodation accommodation = loadOwnedForUpdate(accommodationId, userId);
+        Accommodation.ListingStatus before = accommodation.getListingStatus();
         accommodation.hide();
-        return ListingStatusResponse.of(accommodation);
+        return recordStatusHistory(accommodation, before, userId);
     }
 
     /** 다시 공개 (HIDDEN → LISTED). 숨긴 동안 객실을 다 판매 중지했을 수 있어 다시 확인한다. */
     public ListingStatusResponse show(Long userId, Long accommodationId) {
         Accommodation accommodation = loadOwnedForUpdate(accommodationId, userId);
         assertReadyToList(accommodationId);
+        Accommodation.ListingStatus before = accommodation.getListingStatus();
         accommodation.show();
+        return recordStatusHistory(accommodation, before, userId);
+    }
+
+    /** 호스트가 바꾼 판매 상태를 이력에 남긴다. (사유는 관리자가 반려·정지할 때만 있다) */
+    private ListingStatusResponse recordStatusHistory(Accommodation accommodation,
+                                                      Accommodation.ListingStatus before, Long userId) {
+        statusHistoryRepository.save(AccommodationStatusHistory.of(
+                accommodation.getId(), userId, before, accommodation.getListingStatus(), null));
         return ListingStatusResponse.of(accommodation);
     }
 

@@ -68,4 +68,9 @@ public class Review extends BaseCreatedEntity {
         review.status = ReviewStatus.VISIBLE;
         return review;
     }
+
+    /** 관리자가 리뷰를 숨긴다. 이미 숨긴 리뷰면 그대로 둔다. */
+    public void hide() {
+        this.status = ReviewStatus.HIDDEN;
+    }
 }

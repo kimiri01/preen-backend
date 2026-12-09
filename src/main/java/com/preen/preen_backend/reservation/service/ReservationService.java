@@ -10,6 +10,7 @@ import com.preen.preen_backend.payment.service.PaymentQueryService;
 import com.preen.preen_backend.reservation.entity.ReservationPriceItem;
 import com.preen.preen_backend.reservation.entity.ReservationPriceItem.ItemType;
 import com.preen.preen_backend.reservation.entity.ReservationStatusHistory;
+import com.preen.preen_backend.reservation.dto.ReservationDtos;
 import com.preen.preen_backend.reservation.dto.ReservationDtos.*;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -36,6 +37,7 @@ import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +51,9 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
     @Service
     @RequiredArgsConstructor
     public class ReservationService {
+        /** 날짜·시각은 서버 시간대와 상관없이 한국 시간으로 계산한다. */
+        private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
 
         private static final int MAX_PAGE_SIZE = 50;
         private static final String NO_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -77,7 +82,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
          */
         @Transactional
         public ReservationResponse create(Long userId, CreateRequest request) {
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(KST);
             LocalDate today = now.toLocalDate();
             if (!request.checkOut().isAfter(request.checkIn()) || request.checkIn().isBefore(today)) {
                 throw new BusinessException(ReservationErrorCode.INVALID_DATES);
@@ -182,7 +187,8 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
                     room.accommodationId(), room.accommodationName(),
                     r.getRoomId(), room.roomName(),
                     r.getCheckIn(), r.getCheckOut(), r.getGuestCount(), r.getGuestName(), r.getGuestPhone(),
-                    r.getTotalPrice(), r.getStatus().name(), r.getCancelledAt(), r.getCreatedAt(),
+                    r.getTotalPrice(), r.getStatus().name(), ReservationDtos.toKst(r.getCancelledAt()),
+                    ReservationDtos.toKst(r.getCreatedAt()),
                     items, refund);
 
         }
@@ -219,7 +225,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
          * @return 만료 처리한 예약 수
          */
         public int expireOverdue() {
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(KST);
             int expired = 0;
             for (Long id : reservationRepository.findIdsByStatusAndHoldExpired(Status.PENDING, now)) {
                 try {
@@ -309,7 +315,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
                         r.getGuestName(),
                         r.getTotalPrice(),
                         r.getStatus().name(),
-                        r.getHoldExpiresAt()
+                        ReservationDtos.toKst(r.getHoldExpiresAt())
                 );
             });
         }
@@ -338,7 +344,8 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             return new ReservationResponse(r.getId(), r.getReservationNo(), room.accommodationId(),
                     room.accommodationName(), room.roomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(),
                     r.getGuestCount(), r.getGuestName(), r.getGuestPhone(), r.getTotalPrice(), r.getStatus().name(),
-                    r.getHoldExpiresAt(), r.getCancelledAt(), r.getCreatedAt(), approvedAt,
+                    ReservationDtos.toKst(r.getHoldExpiresAt()), ReservationDtos.toKst(r.getCancelledAt()),
+                    ReservationDtos.toKst(r.getCreatedAt()), ReservationDtos.toKst(approvedAt),
                     items.stream().map(i -> new PriceItemResponse(i.getItemType().name(), i.getName(), i.getAmount()))
                             .toList(),
                     policy, refund);

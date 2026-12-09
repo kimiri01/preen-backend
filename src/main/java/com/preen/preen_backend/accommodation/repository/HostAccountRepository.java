@@ -1,5 +1,7 @@
 package com.preen.preen_backend.accommodation.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -30,4 +32,36 @@ public interface HostAccountRepository extends JpaRepository<Accommodation, Long
 			""", nativeQuery = true)
 	Optional<Long> findApprovedHostBusinessId(@Param("userId") Long userId);
 
+	/** 사업자 ID 목록의 사업자명 (관리자 숙소 목록용) */
+	@Query(value = """
+			SELECT hb.id AS id, hb.business_name AS businessName FROM host_businesses hb
+			WHERE hb.id IN (:hostBusinessIds)
+			""", nativeQuery = true)
+	List<BusinessNameView> findBusinessNames(@Param("hostBusinessIds") Collection<Long> hostBusinessIds);
+
+	/** 사업자 한 곳의 사업자명·사업자등록번호 (관리자 숙소 상세용) */
+	@Query(value = """
+			SELECT hb.business_name AS businessName, hb.business_registration_no AS businessRegistrationNo
+			FROM host_businesses hb
+			WHERE hb.id = :hostBusinessId
+			""", nativeQuery = true)
+	Optional<BusinessView> findBusiness(@Param("hostBusinessId") Long hostBusinessId);
+
+	/** 사업자를 등록한 호스트 회원 ID (관리자 숙소 상태 이력에서 호스트가 바꾼 건을 가릴 때 쓴다) */
+	@Query(value = "SELECT hb.host_user_id FROM host_businesses hb WHERE hb.id = :hostBusinessId", nativeQuery = true)
+	Optional<Long> findHostUserId(@Param("hostBusinessId") Long hostBusinessId);
+
+	/** 사업자명·사업자등록번호 */
+	interface BusinessView {
+		String getBusinessName();
+
+		String getBusinessRegistrationNo();
+	}
+
+	/** 사업자 ID와 사업자명 */
+	interface BusinessNameView {
+		Long getId();
+
+		String getBusinessName();
+	}
 }

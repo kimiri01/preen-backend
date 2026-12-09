@@ -22,6 +22,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -33,6 +34,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class InventoryService {
+    /** 날짜·시각은 서버 시간대와 상관없이 한국 시간으로 계산한다. */
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
 
 
     /** 한 번에 조회·예약할 수 있는 최대 박수. */
@@ -144,7 +148,7 @@ public class InventoryService {
     private void validateSetRequest(SetInventoriesRequest request) {
         LocalDate start = request.startDate();
         LocalDate end = request.endDate();
-        if (end.isBefore(start) || start.isBefore(LocalDate.now())) {
+        if (end.isBefore(start) || start.isBefore(LocalDate.now(KST))) {
             throw new BusinessException(InventoryErrorCode.INVALID_DATE_RANGE);
         }
         if (ChronoUnit.DAYS.between(start, end) >= MAX_SET_DAYS) {
@@ -193,7 +197,7 @@ public class InventoryService {
      */
     @Transactional
     public int generateUpcoming() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(KST);
         LocalDate last = today.plusDays(properties.generateDays());
         int created = 0;
         for (RoomInfo room : accommodationQueryService.getAllActiveRooms()) {

@@ -8,10 +8,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.UUID;
 
 @Service
 public class ImageUploadService {
+    /** 날짜·시각은 서버 시간대와 상관없이 한국 시간으로 계산한다. */
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
 
     private final StorageClient storageClient;
     private final StorageProperties properties;
@@ -33,7 +37,7 @@ public class ImageUploadService {
         }
         ImageType type = detectType(file);
 
-        LocalDate today = LocalDate.now(clock);
+        LocalDate today = LocalDate.now(clock.withZone(KST));
         // 파일명은 서버가 만든다. 원본 파일명은 경로에 쓰지 않는다.
         String key = "%d/%02d/%s.%s".formatted(
                 today.getYear(), today.getMonthValue(), UUID.randomUUID(), type.extension());

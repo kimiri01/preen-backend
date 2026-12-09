@@ -33,6 +33,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.beans.BeanUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -44,17 +45,20 @@ import com.preen.preen_backend.accommodation.entity.Accommodation;
 import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
 import com.preen.preen_backend.accommodation.entity.AccommodationCategory;
 import com.preen.preen_backend.accommodation.entity.AccommodationImage;
+import com.preen.preen_backend.accommodation.entity.Amenity;
 import com.preen.preen_backend.accommodation.entity.Region;
 import com.preen.preen_backend.accommodation.entity.Room;
 import com.preen.preen_backend.accommodation.entity.RoomImage;
 import com.preen.preen_backend.accommodation.dto.AccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.CategoryResponse;
+import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.AmenityResponse;
 import com.preen.preen_backend.accommodation.dto.RegionResponse;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
+import com.preen.preen_backend.accommodation.repository.AmenityRepository;
 import com.preen.preen_backend.accommodation.repository.CategoryRepository;
 import com.preen.preen_backend.accommodation.repository.RegionRepository;
 import com.preen.preen_backend.accommodation.repository.RoomImageRepository;
@@ -76,6 +80,7 @@ class AccommodationQueryServiceTest {
 	@Mock private RoomPriceRepository roomPriceRepository;
 	@Mock private RoomRepository roomRepository;
 	@Mock private RoomImageRepository roomImageRepository;
+	@Mock private AmenityRepository amenityRepository;
 
 	// @InjectMocks: 서비스 생성자에 위의 가짜 Repository를 타입에 맞춰 넣어 줍니다.
 	// 서비스에 새 Repository가 추가돼도(예: 객실·환불 정책) 테스트 코드를 고치지 않아도 컴파일됩니다.
@@ -118,6 +123,18 @@ class AccommodationQueryServiceTest {
 		assertEquals(1, result.size());
 		assertEquals("서울", result.get(0).name());
 		verify(regionRepository).findAllByLevelOrderByIdAsc(1);
+	}
+
+	@Test
+	@DisplayName("편의시설 목록을 id 순서로 id·name만 돌려준다")
+	void getAmenitiesReturnsIdAndName() {
+		Amenity wifi = amenity(1L, "와이파이");
+		Amenity parking = amenity(2L, "주차");
+		when(amenityRepository.findAll(Sort.by(Sort.Direction.ASC, "id"))).thenReturn(List.of(wifi, parking));
+
+		List<AmenityResponse> result = service.getAmenities();
+
+		assertEquals(List.of(new AmenityResponse(1L, "와이파이"), new AmenityResponse(2L, "주차")), result);
 	}
 
 	// ===== 검색 조건 검사: 잘못된 값이면 400 오류 + DB 검색을 하지 않아야 한다 =====
@@ -435,6 +452,14 @@ class AccommodationQueryServiceTest {
 		Region region = Region.of(null, name, 1);
 		ReflectionTestUtils.setField(region, "id", id);
 		return region;
+	}
+
+	/** Amenity는 마이그레이션으로만 만들어서 생성 메서드가 없다. protected 생성자로 만든 뒤 값을 넣는다. */
+	private static Amenity amenity(Long id, String name) {
+		Amenity amenity = BeanUtils.instantiateClass(Amenity.class);
+		ReflectionTestUtils.setField(amenity, "id", id);
+		ReflectionTestUtils.setField(amenity, "name", name);
+		return amenity;
 	}
 
 	private static RoomPriceRepository.MinPrice minPrice(Long accommodationId, String price) {
