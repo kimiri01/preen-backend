@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -68,6 +69,21 @@ class PasswordResetServiceTest {
         assertEquals(now, accountCredentials.getPasswordChangedAt());
         assertEquals(now, resetToken.getUsedAt());
         verify(sessions).deleteByUserId(USER_ID);
+    }
+
+    @Test
+    @DisplayName("비밀번호를 재설정하면 로그인 실패 횟수와 잠금이 초기화된다")
+    void changePasswordClearsLoginFailureAndLock() {
+        for (int i = 0; i < 5; i++) {
+            accountCredentials.recordLoginFailure(now);
+        }
+        assertTrue(accountCredentials.isLoginLocked(now));
+
+        service.changePassword(token, NEW_PASSWORD);
+
+        assertEquals(0, accountCredentials.getFailedLoginCount());
+        assertNull(accountCredentials.getLockedUntil());
+        assertFalse(accountCredentials.isLoginLocked(now));
     }
 
     @Test
