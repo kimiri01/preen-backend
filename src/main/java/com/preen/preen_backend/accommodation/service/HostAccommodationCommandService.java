@@ -19,11 +19,11 @@ import java.util.List;
 import java.util.Set;
 
 
-/** 호스트의 숙소·객실·환불정책 관리와 조회. 모든 요청은 본인 소유인지 먼저 검사한다. */
+/** 호스트의 숙소·객실·환불정책 등록·수정과 공개 상태 변경. 모든 요청은 본인 소유인지 먼저 검사한다. */
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class HostAccommodationService {
+public class HostAccommodationCommandService {
     /** 날짜·시각은 서버 시간대와 상관없이 한국 시간으로 계산한다. */
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
@@ -40,7 +40,7 @@ public class HostAccommodationService {
     private final RefundPolicyRepository refundPolicyRepository;
     private final RefundPolicyRuleRepository refundPolicyRuleRepository;
     private final HostService hostService;
-    private final AccommodationQueryService queryService;
+    private final HostAccommodationQueryService hostAccommodationQueryService;
     private final AccommodationStatusHistoryRepository statusHistoryRepository;
 
 
@@ -62,7 +62,7 @@ public class HostAccommodationService {
         replaceAmenities(accommodation.getId(), request.amenityIds());
         request.rooms().forEach(r -> createRoom(accommodation.getId(), r));
 
-        return queryService.toHostDetail(accommodation, false);
+        return hostAccommodationQueryService.toHostDetail(accommodation, false);
     }
 
     public HostAccommodationDetail update(Long userId, Long accommodationId, AccommodationUpdateRequest request) {
@@ -82,7 +82,7 @@ public class HostAccommodationService {
         if(request.amenityIds()!= null){
             replaceAmenities(accommodationId, request.amenityIds());
         }
-        return queryService.toHostDetail(accommodation, false);
+        return hostAccommodationQueryService.toHostDetail(accommodation, false);
     }
 
     //----------숙소 상태 관련 메서드
@@ -131,27 +131,6 @@ public class HostAccommodationService {
         }
     }
 
-    // ---------- 조회 ----------
-
-    /**
-     * 내 숙소 목록. DRAFT·LISTED·HIDDEN 모두.
-     */
-    @Transactional(readOnly = true)
-    public List<HostAccommodationSummary> getMine(Long userId) {
-        return queryService.getHostSummaries(hostService.getBusinessOf(userId).businessId());
-    }
-
-
-    /**
-     * 내 숙소 상세. 공개 상태와 관계없이 조회하고, 판매 중지 객실도 포함한다.
-     */
-    @Transactional(readOnly = true)
-    public HostAccommodationDetail getMyDetail(Long userId, Long accommodationId) {
-        return queryService.toHostDetail(loadOwned(accommodationId, userId), false);
-    }
-
-
-
     // ------------객실---------------
 
     //INACTIVE상태로 객실을 생성한다. 호스트 페이지에서 직접 객실을 생성할 때 사용한다.
@@ -161,7 +140,7 @@ public class HostAccommodationService {
         Room room = roomRepository.save(Room.createInactive(accommodationId, request.name().trim(),
                 request.capacity(), request.maxCapacity(), request.extraPersonFee(), request.nightlyPrice()));
         List<String> imageUrls = replaceRoomImages(room.getId(), request.imageUrls());
-        return queryService.toRoomResponse(room, imageUrls);
+        return hostAccommodationQueryService.toRoomResponse(room, imageUrls);
     }
 
     //ACTIVE상태로 객실을 생성한다. 숙소 등록 시 함께 객실을 등록할 때 사용한다.
@@ -188,7 +167,7 @@ public class HostAccommodationService {
                 ? replaceRoomImages(roomId, request.imageUrls())
                 : roomImageRepository.findByRoomIdInOrderBySortOrderAsc(List.of(roomId)).stream()
                 .map(RoomImage::getImageUrl).toList();
-        return queryService.toRoomResponse(room, imageUrls);
+        return hostAccommodationQueryService.toRoomResponse(room, imageUrls);
     }
 
     /**
@@ -211,7 +190,7 @@ public class HostAccommodationService {
         room.changeStatus(request.status());
         List<String> imageUrls = roomImageRepository.findByRoomIdInOrderBySortOrderAsc(List.of(roomId)).stream()
                 .map(RoomImage::getImageUrl).toList();
-        return queryService.toRoomResponse(room, imageUrls);
+        return hostAccommodationQueryService.toRoomResponse(room, imageUrls);
     }
 
 

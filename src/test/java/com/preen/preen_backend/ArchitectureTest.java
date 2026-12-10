@@ -6,6 +6,7 @@ import static com.tngtech.archunit.core.domain.JavaClass.Predicates.simpleName;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -53,6 +54,17 @@ class ArchitectureTest {
 						.and(not(resideInAPackage(BASE + ".common..")))
 						.and(not(simpleName("PreenBackendApplication"))))
 				.because("common은 모든 기능이 같이 쓰는 코드라서 특정 기능에 의존하면 안 됩니다 (AGENTS.md 1. 패키지 구조)")
+				.check(classes);
+	}
+
+	@Test
+	@DisplayName("기능 패키지끼리 서로 import하는 순환이 없다 (예: reservation → payment → reservation)")
+	void featuresAreFreeOfCycles() {
+		slices()
+				.matching(BASE + ".(*)..")
+				.should().beFreeOfCycles()
+				.because("순환이 있으면 Bean끼리 서로 주입받는 순간 서버가 켜지지 않습니다. "
+						+ "반대 방향이 필요하면 인터페이스를 받는 쪽 기능에 두고 다른 기능이 구현합니다 (AGENTS.md 1. 패키지 구조)")
 				.check(classes);
 	}
 

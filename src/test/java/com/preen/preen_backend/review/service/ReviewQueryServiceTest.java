@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.preen.preen_backend.accommodation.service.AccommodationCardQueryService;
+import com.preen.preen_backend.auth.service.UserProfileQueryService;
+import com.preen.preen_backend.auth.service.UserProfileQueryService.UserDisplayInfo;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.exception.CommonErrorCode;
 import com.preen.preen_backend.review.dto.ReviewListResponse;
@@ -20,8 +22,6 @@ import com.preen.preen_backend.review.exception.ReviewErrorCode;
 import com.preen.preen_backend.review.repository.RatingSummary;
 import com.preen.preen_backend.review.repository.ReviewRepository;
 import com.preen.preen_backend.review.repository.ReviewReservationRepository;
-import com.preen.preen_backend.review.repository.ReviewerRepository;
-import com.preen.preen_backend.review.repository.ReviewerRepository.Reviewer;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +38,7 @@ import org.springframework.data.domain.Sort;
 class ReviewQueryServiceTest {
 
     private final ReviewRepository reviews = mock(ReviewRepository.class);
-    private final ReviewerRepository reviewers = mock(ReviewerRepository.class);
+    private final UserProfileQueryService reviewers = mock(UserProfileQueryService.class);
     private final ReviewReservationRepository reviewReservations = mock(ReviewReservationRepository.class);
     private final AccommodationCardQueryService accommodationCardQueryService =
             mock(AccommodationCardQueryService.class);
@@ -56,9 +56,9 @@ class ReviewQueryServiceTest {
                 Review.create(20L, 7L, 2L, 4, "trackB"),
                 Review.create(10L, 7L, 1L, 4, "trackC")), pageable, 3);
         when(reviews.findByAccommodationIdAndStatus(eq(7L), eq(ReviewStatus.VISIBLE), any())).thenReturn(page);
-        when(reviewers.findByUserIds(List.of(1L, 2L))).thenReturn(Map.of(
-                1L, new Reviewer(1L, "홍길동", false),
-                2L, new Reviewer(2L, "김수", true)));
+        when(reviewers.findDisplayInfos(List.of(1L, 2L))).thenReturn(Map.of(
+                1L, new UserDisplayInfo("홍길동", false),
+                2L, new UserDisplayInfo("김수", true)));
         when(reviewReservations.findCheckOutsByIds(List.of(30L, 20L, 10L))).thenReturn(Map.of(
                 30L, LocalDate.of(2026, 10, 18),
                 20L, LocalDate.of(2026, 10, 15),
@@ -127,7 +127,7 @@ class ReviewQueryServiceTest {
         when(reviews.summarizeRating(7L, ReviewStatus.VISIBLE)).thenReturn(new RatingSummary(null, 0L));
         when(reviews.findByAccommodationIdAndStatus(eq(7L), eq(ReviewStatus.VISIBLE), any()))
                 .thenReturn(Page.empty());
-        when(reviewers.findByUserIds(List.of())).thenReturn(Map.of());
+        when(reviewers.findDisplayInfos(List.of())).thenReturn(Map.of());
 
         ReviewListResponse response = service.getAccommodationReviews(7L, 0, 10, null, null);
 

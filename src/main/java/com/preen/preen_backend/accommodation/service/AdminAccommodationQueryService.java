@@ -46,7 +46,7 @@ public class AdminAccommodationQueryService {
 	private final CategoryRepository categoryRepository;
 	private final RoomRepository roomRepository;
 	private final RefundPolicyRepository refundPolicyRepository;
-	private final AccommodationQueryService accommodationQueryService;
+	private final HostAccommodationQueryService hostAccommodationQueryService;
 	private final AccommodationStatusHistoryRepository statusHistoryRepository;
 
 	/** 판매 상태별 숙소 목록을 오래된 등록 순으로 반환한다. ADMIN만 호출할 수 있다. */
@@ -103,7 +103,7 @@ public class AdminAccommodationQueryService {
 				.map(view -> new AdminAccommodationDetailResponse.Business(view.getBusinessName(),
 						view.getBusinessRegistrationNo()))
 				.orElse(null);
-		return AdminAccommodationDetailResponse.of(accommodationQueryService.toHostDetail(accommodation, false),
+		return AdminAccommodationDetailResponse.of(hostAccommodationQueryService.toHostDetail(accommodation, false),
 				business);
 	}
 

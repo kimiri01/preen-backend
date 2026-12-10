@@ -45,6 +45,11 @@ public class ReservationDtos {
     }
 
 
+    /** 취소 사유. 본문 없이 보내면 "사용자 취소"로 기록한다. 토스 취소 사유는 200자까지다. */
+    public record CancelRequest(@Size(max = 200, message = "취소 사유는 200자 이하로 입력해 주세요.") String reason) {
+    }
+
+
     public record PriceItemResponse(String itemType, String name, BigDecimal amount) {
         public static PriceItemResponse of(ReservationPriceItem item) {
             return new PriceItemResponse(item.getItemType().name(),
@@ -99,7 +104,15 @@ public class ReservationDtos {
             String status,
             OffsetDateTime holdExpiresAt
 
-    ){}
+    ){
+        /** 예약 한 건을 목록 한 줄로 바꾼다. imageUrl은 숙소 대표 사진이고 없으면 null. */
+        public static ReservationSummaryResponse of(Reservation r, RoomInfo room, String imageUrl) {
+            return new ReservationSummaryResponse(r.getId(), r.getReservationNo(), room.accommodationId(),
+                    room.accommodationName(), imageUrl, room.roomId(), room.roomName(), r.getCheckIn(),
+                    r.getCheckOut(), r.getGuestCount(), r.getGuestName(), r.getTotalPrice(), r.getStatus().name(),
+                    toKst(r.getHoldExpiresAt()));
+        }
+    }
 
 
 
@@ -108,7 +121,7 @@ public class ReservationDtos {
      * @param approvedAt   결제 승인 시각. 승인 기록이 없거나 상세 조회가 아니면 null.
      * @param refundPolicy  예약 시점의 환불정책 스냅샷
      * @param refund        환불 내역. 환불이 없었으면(결제 전 취소 포함) null.
-     *                      취소 요청의 응답에서는 환불 처리 전이라 null이므로 CancelResponse의 금액을 쓴다
+     *                      취소 요청의 응답에는 방금 저장한 환불 내역이 들어 있다
      */
     public record ReservationResponse(
             Long id,
@@ -132,6 +145,15 @@ public class ReservationDtos {
             JsonNode refundPolicy,
             RefundInfo refund
     ) {
+        /** 예약과 요금 항목·객실·환불 내역·결제 승인 시각을 상세 응답으로 바꾼다. refund·approvedAt은 null일 수 있다. */
+        public static ReservationResponse of(Reservation r, List<ReservationPriceItem> items, RoomInfo room,
+                                             JsonNode refundPolicy, RefundInfo refund, LocalDateTime approvedAt) {
+            return new ReservationResponse(r.getId(), r.getReservationNo(), room.accommodationId(),
+                    room.accommodationName(), room.roomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(),
+                    r.getGuestCount(), r.getGuestName(), r.getGuestPhone(), r.getTotalPrice(), r.getStatus().name(),
+                    toKst(r.getHoldExpiresAt()), toKst(r.getCancelledAt()), toKst(r.getCreatedAt()), toKst(approvedAt),
+                    items.stream().map(PriceItemResponse::of).toList(), refundPolicy, refund);
+        }
     }
 
     public record HostReservationSummary(
@@ -176,5 +198,15 @@ public class ReservationDtos {
             OffsetDateTime createdAt,
             List<PriceItemResponse> priceItems,
             RefundInfo refund
-    ){ }
+    ){
+        /** 호스트가 보는 예약 상세. refund는 환불이 없었으면 null. */
+        public static HostReservationDetail of(Reservation r, RoomInfo room, List<ReservationPriceItem> items,
+                                               RefundInfo refund) {
+            return new HostReservationDetail(r.getReservationNo(), room.accommodationId(), room.accommodationName(),
+                    r.getRoomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(), r.getGuestCount(),
+                    r.getGuestName(), r.getGuestPhone(), r.getTotalPrice(), r.getStatus().name(),
+                    toKst(r.getCancelledAt()), toKst(r.getCreatedAt()),
+                    items.stream().map(PriceItemResponse::of).toList(), refund);
+        }
+    }
 }
