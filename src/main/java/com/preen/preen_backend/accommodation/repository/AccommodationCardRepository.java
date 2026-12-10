@@ -6,8 +6,8 @@ import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
 
 /** 메인 페이지 숙소 카드 조회 저장소 */
 public interface AccommodationCardRepository extends JpaRepository<Accommodation, Long> {

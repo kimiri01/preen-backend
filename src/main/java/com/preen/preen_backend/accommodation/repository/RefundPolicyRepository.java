@@ -1,6 +1,6 @@
 package com.preen.preen_backend.accommodation.repository;
 
-import com.preen.preen_backend.accommodation.domain.RefundPolicy;
+import com.preen.preen_backend.accommodation.entity.RefundPolicy;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Collection;

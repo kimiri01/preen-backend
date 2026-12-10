@@ -1,8 +1,8 @@
 package com.preen.preen_backend.accommodation.dto;
 
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Room;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Room;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
@@ -33,7 +33,7 @@ public final class HostAccommodationDtos {
             @NotNull(message = "체크인 시각을 입력해 주세요.") LocalTime checkInTime,
             @NotNull(message = "체크아웃 시각을 입력해 주세요.") LocalTime checkOutTime,
             @Size(max = 20, message = "이미지는 20장까지 등록할 수 있습니다.")
-            List<@NotBlank @Size(max = 500) String> imageUrls,
+            List<@NotBlank @Size(max = 2048) String> imageUrls,
             List<@NotNull Long> amenityIds,
             @NotEmpty(message = "객실을 1개 이상 등록해 주세요.")
             List<@Valid RoomCreateRequest> rooms
@@ -56,7 +56,7 @@ public final class HostAccommodationDtos {
             LocalTime checkInTime,
             LocalTime checkOutTime,
             @Size(max = 20, message = "이미지는 20장까지 등록할 수 있습니다.")
-            List<@NotBlank @Size(max = 500) String> imageUrls,
+            List<@NotBlank @Size(max = 2048) String> imageUrls,
             List<@NotNull Long> amenityIds
     ) {
     }
@@ -73,7 +73,7 @@ public final class HostAccommodationDtos {
             @NotNull @DecimalMin(value = "0", inclusive = false, message = "기본가는 0보다 커야 합니다.")
             @Digits(integer = 10, fraction = 2) BigDecimal nightlyPrice,
             @Size(max = 20, message = "이미지는 20장까지 등록할 수 있습니다.")
-            List<@NotBlank @Size(max = 500) String> imageUrls
+            List<@NotBlank @Size(max = 2048) String> imageUrls
     ) {
     }
 
@@ -88,7 +88,7 @@ public final class HostAccommodationDtos {
             @DecimalMin(value = "0", inclusive = false, message = "기본가는 0보다 커야 합니다.")
             @Digits(integer = 10, fraction = 2) BigDecimal nightlyPrice,
             @Size(max = 20, message = "이미지는 20장까지 등록할 수 있습니다.")
-            List<@NotBlank @Size(max = 500) String> imageUrls
+            List<@NotBlank @Size(max = 2048) String> imageUrls
     ) {
     }
 
@@ -139,6 +139,8 @@ public final class HostAccommodationDtos {
             LocalTime checkInTime,
             LocalTime checkOutTime,
             Accommodation.ListingStatus listingStatus,
+            // 반려·정지 상태일 때 관리자가 남긴 사유. 그 밖의 상태면 null
+            String statusReason,
             List<String> imageUrls,
             List<AmenityResponse> amenities,
             List<RoomResponse> rooms,

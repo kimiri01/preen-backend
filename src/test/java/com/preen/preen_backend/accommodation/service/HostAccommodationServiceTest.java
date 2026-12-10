@@ -16,18 +16,22 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Room;
-import com.preen.preen_backend.accommodation.domain.Room.RoomStatus;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.common.storage.StorageClient;
+import com.preen.preen_backend.accommodation.entity.AccommodationStatusHistory;
+import com.preen.preen_backend.accommodation.entity.Room;
+import com.preen.preen_backend.accommodation.entity.Room.RoomStatus;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.RoomResponse;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.RoomStatusUpdateRequest;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
+import com.preen.preen_backend.accommodation.repository.AccommodationStatusHistoryRepository;
 import com.preen.preen_backend.accommodation.repository.RoomImageRepository;
 import com.preen.preen_backend.accommodation.repository.RoomRepository;
 import com.preen.preen_backend.common.exception.BusinessException;
@@ -49,12 +53,17 @@ class HostAccommodationServiceTest {
 	@Mock private RoomImageRepository roomImageRepository;
 	@Mock private HostService hostService;
 	@Mock private AccommodationQueryService queryService;
+	@Mock private AccommodationStatusHistoryRepository statusHistoryRepository;
+
+	// 사진 값 → key 변환. 테스트에서는 받은 값을 그대로 돌려준다.
+	@Mock private StorageClient storageClient;
 
 	@InjectMocks private HostAccommodationService service;
 
 	@BeforeEach
 	void setUp() {
 		MockitoAnnotations.openMocks(this);
+		when(storageClient.toKey(any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(hostService.getBusinessOf(HOST_USER_ID)).thenReturn(new BusinessInfo(BUSINESS_ID, HOST_USER_ID));
 		when(roomImageRepository.findByRoomIdInOrderBySortOrderAsc(List.of(ROOM_ID))).thenReturn(List.of());
 		when(queryService.toRoomResponse(any(Room.class), any())).thenAnswer(inv -> {
@@ -137,6 +146,21 @@ class HostAccommodationServiceTest {
 
 		assertEquals(AccommodationErrorCode.NOT_OWNER, e.getErrorCode());
 		verify(roomRepository, never()).findById(any());
+	}
+
+	@Test
+	@DisplayName("숙소를 숨기면 호스트 ID와 LISTED → HIDDEN을 상태 변경 이력에 남긴다")
+	void hide_recordsStatusHistory() {
+		givenAccommodation(accommodation(BUSINESS_ID, true));
+
+		service.hide(HOST_USER_ID, ACCOMMODATION_ID);
+
+		ArgumentCaptor<AccommodationStatusHistory> captor = ArgumentCaptor.forClass(AccommodationStatusHistory.class);
+		verify(statusHistoryRepository).save(captor.capture());
+		AccommodationStatusHistory history = captor.getValue();
+		assertEquals(HOST_USER_ID, history.getChangedBy());
+		assertEquals(Accommodation.ListingStatus.LISTED, history.getPreviousStatus());
+		assertEquals(Accommodation.ListingStatus.HIDDEN, history.getNewStatus());
 	}
 
 	// ===== 테스트용 데이터 만들기 =====

@@ -8,10 +8,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.Set;
-import com.preen.preen_backend.accommodation.domain.*;
+import com.preen.preen_backend.accommodation.entity.*;
 import com.preen.preen_backend.accommodation.dto.*;
 import com.preen.preen_backend.accommodation.dto.RefundDtos.*;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
@@ -22,26 +21,23 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
-import com.preen.preen_backend.accommodation.domain.AccommodationCategory;
-import com.preen.preen_backend.accommodation.domain.AccommodationImage;
-import com.preen.preen_backend.accommodation.domain.Region;
+import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
+import com.preen.preen_backend.accommodation.entity.AccommodationCategory;
+import com.preen.preen_backend.accommodation.entity.AccommodationImage;
+import com.preen.preen_backend.accommodation.entity.Region;
 import com.preen.preen_backend.accommodation.dto.AccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.CategoryResponse;
 import com.preen.preen_backend.accommodation.dto.RegionResponse;
-import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
-import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.CategoryRepository;
 import com.preen.preen_backend.accommodation.repository.RegionRepository;
 import com.preen.preen_backend.accommodation.repository.RoomPriceRepository;
 import com.preen.preen_backend.common.response.PageResponse;
+import com.preen.preen_backend.common.storage.StorageClient;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.*;
 import lombok.RequiredArgsConstructor;
 
@@ -63,6 +59,8 @@ public class AccommodationQueryService {
 	private final AccommodationRepository accommodationRepository;
 	private final AccommodationImageRepository accommodationImageRepository;
 	private final AccommodationAmenityRepository accommodationAmenityRepository;
+	/** DB의 사진 key를 화면용 URL로 바꾼다 (S3면 Presigned URL). */
+	private final StorageClient storageClient;
 	private final RoomRepository roomRepository;
 	private final RoomImageRepository roomImageRepository;
 	private final AmenityRepository amenityRepository;
@@ -71,6 +69,7 @@ public class AccommodationQueryService {
 	private final RoomPriceRepository roomPriceRepository;
 	private final HostService hostService;
 	private final HostAccountRepository hostAccountRepository;
+	private final AccommodationStatusHistoryRepository accommodationStatusHistoryRepository;
 
 	public List<CategoryResponse> getCategories() {
 		return categoryRepository.findAllByOrderBySortOrderAsc().stream()
@@ -81,6 +80,13 @@ public class AccommodationQueryService {
 	public List<RegionResponse> getRegions() {
 		return regionRepository.findAllByLevelOrderByIdAsc(LEVEL_PROVINCE).stream()
 				.map(RegionResponse::from)
+				.toList();
+	}
+
+	/** 편의시설 목록을 등록 순서(id)대로 돌려준다. 호스트가 숙소를 등록·수정할 때 고르는 선택지다. */
+	public List<AmenityResponse> getAmenities() {
+		return amenityRepository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
+				.map(amenity -> new AmenityResponse(amenity.getId(), amenity.getName()))
 				.toList();
 	}
 
@@ -155,8 +161,8 @@ public class AccommodationQueryService {
 		List<Long> ids = accommodations.stream().map(Accommodation::getId).toList();
 		Map<Long, String> thumbnails = accommodationImageRepository
 				.findAllByAccommodationIdInOrderBySortOrderAsc(ids).stream()
-				.collect(Collectors.toMap(AccommodationImage::getAccommodationId, AccommodationImage::getImageUrl,
-						(first, later) -> first));
+				.collect(Collectors.toMap(AccommodationImage::getAccommodationId,
+						image -> storageClient.urlFor(image.getImageUrl()), (first, later) -> first));
 		// [kny] 카드의 "최저 1박 요금" = 판매 중(ACTIVE) 객실의 기본가 중 가장 낮은 값 (STAY-001)
 		Map<Long, Integer> minPrices = roomPriceRepository.findMinNightlyPrices(ids).stream()
 				.collect(Collectors.toMap(RoomPriceRepository.MinPrice::getAccommodationId,
@@ -222,7 +228,7 @@ public class AccommodationQueryService {
 		Long id = accommodation.getId();
 		List<String> imageUrls = accommodationImageRepository.findByAccommodationIdOrderBySortOrderAsc(id)
 				.stream()
-				.map(AccommodationImage::getImageUrl)
+				.map(image -> storageClient.urlFor(image.getImageUrl()))
 				.toList();
 
 		List<Long> amenityIds = accommodationAmenityRepository.findByAccommodationId(id)
@@ -254,16 +260,30 @@ public class AccommodationQueryService {
 						.orElse(null),
 				accommodation.getLatitude(), accommodation.getLongitude(),
 				accommodation.getCheckInTime(), accommodation.getCheckOutTime(),
-				accommodation.getListingStatus(), imageUrls, amenities,
+				accommodation.getListingStatus(), findStatusReason(accommodation), imageUrls, amenities,
 				rooms.stream().map(r -> toRoomResponse(r, roomImages.getOrDefault(r.getId(), List.of()))).toList(),
 				getActiveRefundPolicy(id).orElse(null));
 
 	}
 
+	/** 반려·정지된 숙소면 관리자가 남긴 가장 최근 사유를, 그 밖의 상태면 null을 돌려준다. */
+	private String findStatusReason(Accommodation accommodation) {
+		ListingStatus status = accommodation.getListingStatus();
+		boolean hasAdminReason = status == ListingStatus.REJECTED || status == ListingStatus.SUSPENDED;
+		if (!hasAdminReason) {
+			return null;
+		}
+		return accommodationStatusHistoryRepository
+				.findFirstByAccommodationIdAndNewStatusOrderByIdDesc(accommodation.getId(), status)
+				.map(AccommodationStatusHistory::getReason)
+				.orElse(null);
+	}
+
 
 	public RoomResponse toRoomResponse(Room room, List<String> imageUrls) {
+		List<String> urls = imageUrls.stream().map(storageClient::urlFor).toList();
 		return new RoomResponse(room.getId(), room.getName(), room.getCapacity(), room.getMaxCapacity(),
-				room.getExtraPersonFee(), room.getNightlyPrice(), room.getStatus(), imageUrls);
+				room.getExtraPersonFee(), room.getNightlyPrice(), room.getStatus(), urls);
 	}
 
 
@@ -306,7 +326,8 @@ public class AccommodationQueryService {
 		}
 		return accommodationImageRepository.findAllByAccommodationIdInOrderBySortOrderAsc(accommodationIds)
 				.stream()
-				.collect(Collectors.toMap(AccommodationImage::getAccommodationId, AccommodationImage::getImageUrl,(first,next)->first));
+				.collect(Collectors.toMap(AccommodationImage::getAccommodationId,
+						image -> storageClient.urlFor(image.getImageUrl()), (first, next) -> first));
 	}
 
 	/** 공개(LISTED) 숙소의 판매 중(ACTIVE) 객실을 id 순으로 돌려준다. 없거나 공개되지 않은 숙소면 ACCOMMODATION_NOT_FOUND(상세 조회와 같은 404). */
@@ -326,7 +347,8 @@ public class AccommodationQueryService {
 			return Map.of();
 		}
 		return roomImageRepository.findByRoomIdInOrderBySortOrderAsc(roomIds).stream()
-				.collect(Collectors.toMap(RoomImage::getRoomId, RoomImage::getImageUrl, (first, next) -> first));
+				.collect(Collectors.toMap(RoomImage::getRoomId,
+						image -> storageClient.urlFor(image.getImageUrl()), (first, next) -> first));
 	}
 
 
