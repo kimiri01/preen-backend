@@ -12,8 +12,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.preen.preen_backend.accommodation.domain.Accommodation;
-import com.preen.preen_backend.accommodation.domain.Accommodation.ListingStatus;
+import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
 
 public interface AccommodationRepository extends JpaRepository<Accommodation, Long> {
 
@@ -47,7 +47,7 @@ public interface AccommodationRepository extends JpaRepository<Accommodation, Lo
 			  and ((:guestCount is null and :dateFilter = false) or exists (
 			        select r.id from Room r
 			        where r.accommodationId = a.id
-			          and r.status = com.preen.preen_backend.accommodation.domain.Room.RoomStatus.ACTIVE
+			          and r.status = com.preen.preen_backend.accommodation.entity.Room.RoomStatus.ACTIVE
 			          and (:guestCount is null or r.maxCapacity >= :guestCount)
 			          and (:dateFilter = false or (select count(i) from RoomInventory i
 			               where i.roomId = r.id
@@ -68,6 +68,8 @@ public interface AccommodationRepository extends JpaRepository<Accommodation, Lo
 			@Param("nights") long nights,
 			Pageable pageable);
 
+	/** 판매 상태별 숙소 목록 (관리자 검수용) */
+	Page<Accommodation> findByListingStatus(ListingStatus listingStatus, Pageable pageable);
 
 	/** 상태를 바꾸기 전에 숙소 행을 잠근다. 공개 전환과 객실 판매 중지가 동시에 와도 한쪽씩 처리한다. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

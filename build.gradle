@@ -40,6 +40,7 @@ dependencies {
 	testImplementation 'com.tngtech.archunit:archunit:1.4.2'
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 	implementation 'org.springframework.security:spring-security-oauth2-jose'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
 }
 
 // 기본 테스트: DB가 필요한 'integration' 태그 테스트는 제외합니다.

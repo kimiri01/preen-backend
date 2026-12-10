@@ -3,11 +3,13 @@ package com.preen.preen_backend.reservation.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
-import com.preen.preen_backend.reservation.domain.Reservation;
-import com.preen.preen_backend.reservation.domain.ReservationPriceItem;
+import com.preen.preen_backend.reservation.entity.Reservation;
+import com.preen.preen_backend.reservation.entity.ReservationPriceItem;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -18,6 +20,14 @@ import tools.jackson.databind.JsonNode;
 
 
 public class ReservationDtos {
+
+    /** 응답의 시각은 한국 시간(+09:00)을 붙여 보낸다. */
+    private static final ZoneOffset KST = ZoneOffset.ofHours(9);
+
+    /** DB의 LocalDateTime(한국 시간)을 +09:00이 붙은 시각으로 바꾼다. null이면 null. */
+    public static OffsetDateTime toKst(LocalDateTime dateTime) {
+        return dateTime == null ? null : dateTime.atOffset(KST);
+    }
 
 
     /**
@@ -63,7 +73,7 @@ public class ReservationDtos {
      * @param refundedAt    환불 완료 시각. 완료 전이면 null
      */
     public record RefundInfo(BigDecimal refundAmount, BigDecimal penaltyAmount, String status,
-                             LocalDateTime refundedAt) {
+                             OffsetDateTime refundedAt) {
     }
 
 
@@ -87,7 +97,7 @@ public class ReservationDtos {
             String guestName,
             BigDecimal totalPrice,
             String status,
-            LocalDateTime holdExpiresAt
+            OffsetDateTime holdExpiresAt
 
     ){}
 
@@ -101,7 +111,7 @@ public class ReservationDtos {
      *                      취소 요청의 응답에서는 환불 처리 전이라 null이므로 CancelResponse의 금액을 쓴다
      */
     public record ReservationResponse(
-
+            Long id,
             String reservationNo,
             Long accommodationId,
             String accommodationName,
@@ -114,10 +124,10 @@ public class ReservationDtos {
             String guestPhone,
             BigDecimal totalPrice,
             String status,
-            LocalDateTime holdExpiresAt,
-            LocalDateTime cancelledAt,
-            LocalDateTime createdAt,
-            LocalDateTime approvedAt,
+            OffsetDateTime holdExpiresAt,
+            OffsetDateTime cancelledAt,
+            OffsetDateTime createdAt,
+            OffsetDateTime approvedAt,
             List<PriceItemResponse> priceItems,
             JsonNode refundPolicy,
             RefundInfo refund
@@ -137,12 +147,12 @@ public class ReservationDtos {
             String guestName,
             BigDecimal totalPrice,
             String status,
-            LocalDateTime createdAt
+            OffsetDateTime createdAt
     ) {
         public static HostReservationSummary of(Reservation r, RoomInfo room) {
             return new HostReservationSummary( r.getReservationNo(), room.accommodationId(),
                     room.accommodationName(), r.getRoomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(),
-                    r.getGuestCount(), r.getGuestName(), r.getTotalPrice(), r.getStatus().name(), r.getCreatedAt());
+                    r.getGuestCount(), r.getGuestName(), r.getTotalPrice(), r.getStatus().name(), toKst(r.getCreatedAt()));
 
         }
 
@@ -162,8 +172,8 @@ public class ReservationDtos {
             String guestPhone,
             BigDecimal totalPrice,
             String status,
-            LocalDateTime cancelledAt,
-            LocalDateTime createdAt,
+            OffsetDateTime cancelledAt,
+            OffsetDateTime createdAt,
             List<PriceItemResponse> priceItems,
             RefundInfo refund
     ){ }

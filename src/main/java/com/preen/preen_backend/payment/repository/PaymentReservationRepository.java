@@ -5,6 +5,7 @@ import com.preen.preen_backend.payment.exception.PaymentErrorCode;
 import java.math.BigDecimal;
 import java.util.List;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,6 +14,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 public class PaymentReservationRepository {
+    /** 날짜·시각은 서버 시간대와 상관없이 한국 시간으로 계산한다. */
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
     private final JdbcClient jdbcClient;
 
     public Optional<PaymentReservation> findOwnedReservationForUpdate(long reservationId, long userId) {
@@ -73,7 +77,7 @@ public class PaymentReservationRepository {
                 VALUES (:reservationId, :userId, 'PENDING', 'CONFIRMED', '결제 승인', :now)
                 """).param("reservationId", reservationId)
                 .param("userId", userId)
-                .param("now", LocalDateTime.now())
+                .param("now", LocalDateTime.now(KST))
                 .update();
     }
 
