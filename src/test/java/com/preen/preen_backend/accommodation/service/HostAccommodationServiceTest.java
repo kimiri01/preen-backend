@@ -23,6 +23,7 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.common.storage.StorageClient;
 import com.preen.preen_backend.accommodation.entity.AccommodationStatusHistory;
 import com.preen.preen_backend.accommodation.entity.Room;
 import com.preen.preen_backend.accommodation.entity.Room.RoomStatus;
@@ -54,11 +55,15 @@ class HostAccommodationServiceTest {
 	@Mock private AccommodationQueryService queryService;
 	@Mock private AccommodationStatusHistoryRepository statusHistoryRepository;
 
+	// 사진 값 → key 변환. 테스트에서는 받은 값을 그대로 돌려준다.
+	@Mock private StorageClient storageClient;
+
 	@InjectMocks private HostAccommodationService service;
 
 	@BeforeEach
 	void setUp() {
 		MockitoAnnotations.openMocks(this);
+		when(storageClient.toKey(any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(hostService.getBusinessOf(HOST_USER_ID)).thenReturn(new BusinessInfo(BUSINESS_ID, HOST_USER_ID));
 		when(roomImageRepository.findByRoomIdInOrderBySortOrderAsc(List.of(ROOM_ID))).thenReturn(List.of());
 		when(queryService.toRoomResponse(any(Room.class), any())).thenAnswer(inv -> {
