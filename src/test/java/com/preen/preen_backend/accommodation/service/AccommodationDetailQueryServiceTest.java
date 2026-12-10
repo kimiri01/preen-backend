@@ -33,6 +33,7 @@ import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundPolicyResponse
 import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundRule;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.common.exception.BusinessException;
+import com.preen.preen_backend.common.storage.StorageClient;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.AmenityRepository;
@@ -58,12 +59,17 @@ class AccommodationDetailQueryServiceTest {
 	// 환불정책 조회. 따로 정하지 않으면 Optional.empty()(정책 없음)를 돌려줍니다.
 	private final AccommodationQueryService accommodationQueryService = mock(AccommodationQueryService.class);
 
+	// 사진 key → URL 변환. 받은 값을 그대로 돌려준다.
+	private final StorageClient storageClient = mock(StorageClient.class);
+
 	private AccommodationDetailQueryService service;
 
 	@BeforeEach
 	void setUp() {
+		when(storageClient.urlFor(any())).thenAnswer(invocation -> invocation.getArgument(0));
 		service = new AccommodationDetailQueryService(accommodationRepository, categoryRepository,
-				regionRepository, accommodationImageRepository, amenityRepository, accommodationQueryService);
+				regionRepository, accommodationImageRepository, amenityRepository, accommodationQueryService,
+				storageClient);
 	}
 
 	@Test
