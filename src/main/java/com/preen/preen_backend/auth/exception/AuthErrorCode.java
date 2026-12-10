@@ -23,7 +23,14 @@ public enum AuthErrorCode implements ErrorCode {
     CODE_INVALID(HttpStatus.BAD_REQUEST, "인증번호가 올바르지 않습니다."),
     CODE_ATTEMPTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "인증 시도 횟수를 초과했습니다. 다시 발송해 주세요."),
     CODE_ALREADY_VERIFIED(HttpStatus.CONFLICT, "이미 인증이 완료된 요청입니다."),
-    MAIL_SEND_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "인증메일을 발송하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    MAIL_SEND_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "인증메일을 발송하지 못했습니다. 잠시 후 다시 시도해 주세요."),
+    PASSWORDLESS_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "간편 인증 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요."),
+    PASSWORDLESS_REQUEST_FAILED(HttpStatus.BAD_REQUEST, "간편 인증 요청을 처리하지 못했어요. 다시 시도해 주세요."),
+    PASSWORDLESS_ALREADY_REGISTERED(HttpStatus.CONFLICT, "이미 간편 인증에 등록된 계정이에요."),
+    PASSWORDLESS_NOT_REGISTERED(HttpStatus.BAD_REQUEST, "간편 인증에 등록되지 않은 계정이에요."),
+    // 가입 여부가 드러나지 않도록, 없는 이메일과 미등록 계정에 같은 오류를 씁니다.
+    PASSWORDLESS_LOGIN_UNAVAILABLE(HttpStatus.BAD_REQUEST, "간편 로그인을 사용할 수 없어요. 이메일과 간편 인증 등록 여부를 확인해 주세요."),
+    PASSWORDLESS_LOGIN_INVALID(HttpStatus.BAD_REQUEST, "간편 로그인 요청이 만료되었거나 올바르지 않아요. 다시 시도해 주세요.");
 
     private final HttpStatus status;
     private final String message;

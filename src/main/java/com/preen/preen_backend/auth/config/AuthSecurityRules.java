@@ -12,7 +12,9 @@ public class AuthSecurityRules implements SecurityRuleContributor {
         return new String[] {
             "/api/auth/email/send", "/api/auth/email/verify", "/api/auth/signup",
             "/api/auth/login", "/api/auth/refresh",
-            "/api/auth/password-reset/request", "/api/auth/password-reset/confirm"
+            "/api/auth/password-reset/request", "/api/auth/password-reset/confirm",
+            "/api/auth/passwordless/login", "/api/auth/passwordless/login/result",
+            "/api/auth/passwordless/login/cancel"
         };
     }
 }
