@@ -4,9 +4,12 @@ import com.preen.preen_backend.auth.config.RefreshTokenCookie;
 import com.preen.preen_backend.auth.dto.PasswordlessLoginRequest;
 import com.preen.preen_backend.auth.dto.PasswordlessLoginResponse;
 import com.preen.preen_backend.auth.dto.PasswordlessLoginResultResponse;
+import com.preen.preen_backend.auth.dto.PasswordlessLoginStatus;
 import com.preen.preen_backend.auth.dto.PasswordlessLoginTokenRequest;
+import com.preen.preen_backend.auth.dto.PasswordlessRegisterRequest;
 import com.preen.preen_backend.auth.dto.PasswordlessRegisterResponse;
 import com.preen.preen_backend.auth.dto.PasswordlessStatusResponse;
+import com.preen.preen_backend.auth.dto.PasswordlessWithdrawalRequest;
 import com.preen.preen_backend.auth.exception.AuthErrorCode;
 import com.preen.preen_backend.auth.service.LoginSessionService.SessionTokens;
 import com.preen.preen_backend.auth.service.PasswordlessLoginService;
@@ -24,7 +27,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,6 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 // 패스워드리스(앱 승인) 등록·해지와 로그인 API를 제공합니다.
 // 등록 여부 확인·등록·해지는 로그인한 회원만, 로그인 요청·결과 확인·취소는 로그인 없이 호출합니다.
+// 비밀번호가 바뀌는 등록 완료·해지 확정은 서버가 모든 세션을 끊으므로 Refresh 쿠키도 지웁니다.
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/auth/passwordless")
@@ -51,19 +54,46 @@ public class PasswordlessController {
                 .body(ApiResponse.ok(registrations.getStatus(principal)));
     }
 
-    // 로그인한 회원을 패스워드리스에 등록하고 앱으로 스캔할 QR 정보를 반환합니다.
+    // 현재 비밀번호로 본인을 다시 확인하고 앱으로 스캔할 QR 정보를 반환합니다.
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<PasswordlessRegisterResponse>> register(
-            @AuthenticationPrincipal AuthenticatedUser principal) {
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @Valid @RequestBody PasswordlessRegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
-                .body(ApiResponse.ok(registrations.register(principal)));
+                .body(ApiResponse.ok(registrations.register(principal, request.currentPassword())));
     }
 
-    // 로그인한 회원의 패스워드리스 등록을 해지합니다.
-    @DeleteMapping
-    public ResponseEntity<Void> unregister(@AuthenticationPrincipal AuthenticatedUser principal) {
-        registrations.unregister(principal);
-        return ResponseEntity.noContent().build();
+    // QR 등록 완료를 확인하고 비밀번호를 랜덤값으로 바꿉니다. 모든 로그인 세션이 끊깁니다.
+    @PostMapping("/register/complete")
+    public ResponseEntity<Void> completeRegistration(@AuthenticationPrincipal AuthenticatedUser principal) {
+        registrations.completeRegistration(principal);
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookies.clear().toString()).build();
+    }
+
+    // 해지 전 본인 재확인: 회원의 앱으로 승인 요청을 보냅니다.
+    @PostMapping("/withdrawal/request")
+    public ResponseEntity<ApiResponse<PasswordlessLoginResponse>> requestWithdrawal(
+            @AuthenticationPrincipal AuthenticatedUser principal, HttpServletRequest servletRequest) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(
+                registrations.requestWithdrawal(principal, servletRequest.getRemoteAddr())));
+    }
+
+    // 해지 재확인(앱 승인) 결과를 반환합니다. 1~2초 간격으로 폴링합니다.
+    @PostMapping("/withdrawal/result")
+    public ResponseEntity<ApiResponse<PasswordlessLoginStatus>> checkWithdrawal(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @Valid @RequestBody PasswordlessLoginTokenRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(
+                registrations.checkWithdrawal(principal, request.loginToken())));
+    }
+
+    // 앱 승인으로 재확인된 요청으로 새 비밀번호를 저장하고 해지합니다. 모든 로그인 세션이 끊깁니다.
+    @PostMapping("/withdrawal/confirm")
+    public ResponseEntity<Void> confirmWithdrawal(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @Valid @RequestBody PasswordlessWithdrawalRequest request) {
+        registrations.confirmWithdrawal(principal, request);
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookies.clear().toString()).build();
     }
 
     // 이메일로 패스워드리스 로그인을 요청합니다. 회원의 앱으로 승인 요청이 갑니다.

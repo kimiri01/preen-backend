@@ -3,6 +3,7 @@ package com.preen.preen_backend.auth.service;
 import com.preen.preen_backend.auth.entity.PasswordResetToken;
 import com.preen.preen_backend.auth.entity.User;
 import com.preen.preen_backend.auth.entity.UserCredentials;
+import com.preen.preen_backend.auth.event.SecurityNoticeEvent;
 import com.preen.preen_backend.auth.exception.AuthErrorCode;
 import com.preen.preen_backend.auth.repository.PasswordResetTokenRepository;
 import com.preen.preen_backend.auth.repository.RedisLoginSessionRepository;
@@ -17,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -42,6 +44,8 @@ public class PasswordResetService {
     private final RateLimiter rateLimiter;
     private final PasswordEncoder passwordEncoder;
     private final RedisLoginSessionRepository sessions;
+    private final PasswordlessX1280Service x1280;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public void requestLink(String email) {
@@ -87,11 +91,18 @@ public class PasswordResetService {
         accountCredentials.changePassword(passwordEncoder.encode(newPassword), now);
         resetToken.markUsed(now);
 
+        // 이메일 인증으로 비밀번호를 다시 정하면 앱 승인 로그인을 해지합니다 (휴대폰 분실 복구 경로).
+        // 인증 서버 해지가 실패하면 예외로 비밀번호 변경과 토큰 사용 처리도 롤백됩니다.
+        if (x1280.isRegistered(userId)) {
+            x1280.withdraw(userId);
+        }
+
         try {
             sessions.deleteByUserId(userId);
         } catch (DataAccessException exception) {
             throw new BusinessException(AuthErrorCode.SESSION_LOOKUP_UNAVAILABLE);
         }
+        events.publishEvent(new SecurityNoticeEvent(userId, SecurityNoticeEvent.Kind.PASSWORD_RESET));
     }
 
     private static BusinessException invalidToken() {
