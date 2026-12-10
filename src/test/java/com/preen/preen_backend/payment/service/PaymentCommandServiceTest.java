@@ -23,12 +23,15 @@ import com.preen.preen_backend.payment.repository.PaymentReservationRepository.P
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class PaymentCommandServiceTest {
+    /** 서비스가 한국 시간으로 만료를 판단하므로 테스트도 한국 시간으로 만든다 (CI 서버는 UTC). */
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final long USER_ID = 1L;
     private static final long RESERVATION_ID = 2L;
     private static final BigDecimal AMOUNT = new BigDecimal("120000");
@@ -45,7 +48,7 @@ class PaymentCommandServiceTest {
         when(payments.findByOrderIdForUpdate(request.orderId())).thenReturn(Optional.of(payment));
         when(reservations.findOwnedReservationForUpdate(RESERVATION_ID, USER_ID))
                 .thenReturn(Optional.of(new PaymentReservation("reservation-2", AMOUNT,
-                        "PENDING", LocalDateTime.now().plusMinutes(10), 1)));
+                        "PENDING", LocalDateTime.now(KST).plusMinutes(10), 1)));
         when(reservations.findHeldInventoryIds(RESERVATION_ID)).thenReturn(List.of(3L));
         when(payments.findFirstByReservationIdAndStatusOrderByIdDesc(RESERVATION_ID, Status.READY))
                 .thenAnswer(call -> Optional.of(payment).filter(row -> row.getStatus() == Status.READY));
@@ -102,7 +105,7 @@ class PaymentCommandServiceTest {
     void expiredReservationStopsBeforeTossApproval() {
         when(reservations.findOwnedReservationForUpdate(RESERVATION_ID, USER_ID))
                 .thenReturn(Optional.of(new PaymentReservation("reservation-2", AMOUNT,
-                        "PENDING", LocalDateTime.now().minusMinutes(1), 1)));
+                        "PENDING", LocalDateTime.now(KST).minusMinutes(1), 1)));
 
         assertError(PaymentErrorCode.PAYMENT_RESERVATION_EXPIRED, () -> service.confirmPayment(USER_ID, request));
 
@@ -127,7 +130,7 @@ class PaymentCommandServiceTest {
         payment.markPaid(request.paymentKey(), approvedAt);
         when(reservations.findOwnedReservationForUpdate(RESERVATION_ID, USER_ID))
                 .thenReturn(Optional.of(new PaymentReservation("reservation-2", AMOUNT,
-                        "CONFIRMED", LocalDateTime.now().minusMinutes(1), 1)));
+                        "CONFIRMED", LocalDateTime.now(KST).minusMinutes(1), 1)));
 
         var response = service.confirmPayment(USER_ID, request);
 
