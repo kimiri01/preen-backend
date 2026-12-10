@@ -60,7 +60,8 @@ class ImageControllerSecurityTest {
         given(jwtDecoder.decode(HOST_TOKEN)).willReturn(jwt("HOST"));
         given(jwtDecoder.decode(GUEST_TOKEN)).willReturn(jwt("GUEST"));
         given(currentSessionLookup.isCurrentSession(anyLong(), anyString())).willReturn(true);
-        given(imageUploadService.upload(any())).willReturn("http://localhost:8080/uploads/room.png");
+        given(imageUploadService.upload(any())).willReturn(new ImageUploadService.UploadedImage(
+                "images/room.png", "http://localhost:8080/uploads/images/room.png"));
     }
 
     @Test
@@ -68,7 +69,8 @@ class ImageControllerSecurityTest {
         mockMvc.perform(multipart("/api/images").file(file)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + HOST_TOKEN))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.url").value("http://localhost:8080/uploads/room.png"));
+                .andExpect(jsonPath("$.data.key").value("images/room.png"))
+                .andExpect(jsonPath("$.data.url").value("http://localhost:8080/uploads/images/room.png"));
     }
 
     @Test
