@@ -123,4 +123,10 @@ public class Reservation {
     public boolean isStatus(Status status) {
         return this.status == status;
     }
+
+    /** PENDING·CONFIRMED이고 체크인 전날까지만 취소할 수 있다. 체크인 당일부터는 취소할 수 없다. */
+    public boolean isCancellable(LocalDate today) {
+        boolean activeStatus = status == Status.PENDING || status == Status.CONFIRMED;
+        return activeStatus && today.isBefore(checkIn);
+    }
 }

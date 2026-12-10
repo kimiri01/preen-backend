@@ -18,6 +18,7 @@ import org.springframework.data.domain.Sort;
 import tools.jackson.core.JacksonException; // JsonProcessingException 대신 사용
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
 import com.preen.preen_backend.reservation.entity.Reservation;
 import com.preen.preen_backend.reservation.entity.Reservation.Status;
@@ -32,8 +33,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import com.preen.preen_backend.inventory.dto.InventoryDtos.NightPrice;
+import com.preen.preen_backend.reservation.dto.ReservationDtos.*;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -42,7 +45,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import com.preen.preen_backend.reservation.service.TempUserService.UserMeResponse;
+import com.preen.preen_backend.reservation.service.RefundCalculator.RefundAmount;
+import com.preen.preen_backend.auth.service.UserProfileQueryService;
+import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
 
 
 
@@ -63,10 +68,11 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
         private final ReservationRepository reservationRepository;
         private final ReservationPriceItemRepository priceItemRepository;
         private final ReservationStatusHistoryRepository historyRepository;
-        private final TempUserService userService;  //이후 실제 UserSerice생성된다면 변경되어야 함.
+        private final UserProfileQueryService userProfileQueryService;
         private final AccommodationQueryService accommodationQueryService;
         private final InventoryService inventoryService;
         private final RefundInfoProvider refundInfoProvider;
+        private final PaymentRefunder paymentRefunder;
         private final PaymentQueryService paymentQueryService;
         private final ApplicationEventPublisher eventPublisher;
         private final TransactionTemplate transactionTemplate;
@@ -75,6 +81,11 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
 
 
         // ---------- 생성 ----------
+
+        /** 만 19세 이상인지 확인한다. 생년월일이 없으면 성인으로 보지 않는다. */
+        static boolean isAdult(LocalDate birthDate, LocalDate today) {
+            return birthDate != null && !birthDate.plusYears(19).isAfter(today);
+        }
 
         /**
          * 예약 생성. 한 트랜잭션으로 예약 저장(PENDING), 재고 선점, 요금 항목 저장을 한다.
@@ -87,7 +98,9 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             if (!request.checkOut().isAfter(request.checkIn()) || request.checkIn().isBefore(today)) {
                 throw new BusinessException(ReservationErrorCode.INVALID_DATES);
             }
-            if (!userService.isAdult(userId)) {
+            UserProfile me = userProfileQueryService.findProfile(userId)
+                    .orElseThrow(() -> new BusinessException(ReservationErrorCode.ADULT_ONLY));
+            if (!isAdult(me.birthDate(), today)) {
                 throw new BusinessException(ReservationErrorCode.ADULT_ONLY);
             }
             RoomInfo room = accommodationQueryService.getRoomInfo(request.roomId());
@@ -103,7 +116,6 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             RefundPolicyResponse policy = accommodationQueryService.getActiveRefundPolicy(room.accommodationId())
                     .orElseThrow(() -> new BusinessException(ReservationErrorCode.ROOM_NOT_AVAILABLE));
 
-            UserMeResponse me = userService.getMe(userId);
             String guestName = request.guestName() != null ? request.guestName().trim() : me.name();
             String guestPhone = request.guestPhone() != null ? request.guestPhone() : me.phone();
             LocalDateTime holdExpiresAt = now.plus(properties.holdDuration());
@@ -156,6 +168,75 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             return toResponse(reservation);
         }
 
+        // ---------- 취소 ----------
+
+        /**
+         * 본인 예약을 취소한다. 한 트랜잭션으로 상태 변경, 재고 해제, 이력 저장, 환불을 한다.
+         * 결제된(CONFIRMED) 예약이면 예약 때 저장한 환불정책으로 환불액을 계산해 토스 결제를 취소한다.
+         * 토스 취소가 실패하면 전체가 롤백되어 예약은 그대로 남는다.
+         */
+        @Transactional
+        public ReservationResponse cancel(Long userId, Long reservationId, CancelRequest request) {
+            LocalDateTime now = LocalDateTime.now(KST);
+            Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
+                    .filter(r -> r.getUserId().equals(userId))
+                    .orElseThrow(() -> new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND));
+            if (!reservation.isCancellable(now.toLocalDate())) {
+                throw new BusinessException(ReservationErrorCode.NOT_CANCELLABLE);
+            }
+
+            Status previous = reservation.getStatus();
+            boolean hasReason = request != null && request.reason() != null && !request.reason().isBlank();
+            String reason = hasReason ? request.reason().trim() : "사용자 취소";
+
+            reservation.cancel(now);
+            inventoryService.release(reservationId);
+            recordHistory(reservationId, userId, previous, Status.CANCELLED, reason, now);
+
+            boolean wasPaid = previous == Status.CONFIRMED;
+            if (wasPaid) {
+                RefundAmount amount = RefundCalculator.calculate(readRefundRules(reservation),
+                        reservation.getTotalPrice(), now.toLocalDate(), reservation.getCheckIn());
+                paymentRefunder.refund(reservationId, amount.refundAmount(), amount.penaltyAmount(), reason);
+            }
+            return toResponse(reservation);
+        }
+
+//--------------------만료
+
+        /**
+         * 결제 제한 시간(holdExpiresAt)이 지난 PENDING 예약을 취소하고 선점한 재고를 해제한다.
+         * 예약마다 별도 트랜잭션으로 처리해, 한 건이 실패해도 나머지는 계속 처리한다.
+         *
+         * @return 만료 처리한 예약 수
+         */
+        public int expireOverdue() {
+            LocalDateTime now = LocalDateTime.now(KST);
+            int expired = 0;
+            for (Long id : reservationRepository.findIdsByStatusAndHoldExpired(Status.PENDING, now)) {
+                try {
+                    if (Boolean.TRUE.equals(transactionTemplate.execute(tx -> expire(id, now)))) {
+                        expired++;
+                    }
+                } catch (RuntimeException e) {
+                    log.error("예약 만료 처리 실패 reservationId={}", id, e);
+                }
+            }
+            return expired;
+        }
+
+        /** 행을 잠근 뒤 다시 확인한다. 그 사이 결제·취소로 상태가 바뀌었으면 건드리지 않는다. */
+        private boolean expire(Long reservationId, LocalDateTime now) {
+            Reservation reservation = reservationRepository.findByIdForUpdate(reservationId).orElse(null);
+            if (reservation == null || !reservation.isStatus(Status.PENDING)
+                    || reservation.getHoldExpiresAt().isAfter(now)) {
+                return false;
+            }
+            reservation.cancel(now);
+            inventoryService.release(reservationId);
+            recordHistory(reservationId, null, Status.PENDING, Status.CANCELLED, "결제 시간 만료", now);
+            return true;
+        }
 
 
 
@@ -216,44 +297,7 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
 
 
 
-        //--------------------만료
-
-        /**
-         * 결제 제한 시간(holdExpiresAt)이 지난 PENDING 예약을 취소하고 선점한 재고를 해제한다.
-         * 예약마다 별도 트랜잭션으로 처리해, 한 건이 실패해도 나머지는 계속 처리한다.
-         *
-         * @return 만료 처리한 예약 수
-         */
-        public int expireOverdue() {
-            LocalDateTime now = LocalDateTime.now(KST);
-            int expired = 0;
-            for (Long id : reservationRepository.findIdsByStatusAndHoldExpired(Status.PENDING, now)) {
-                try {
-                    if (Boolean.TRUE.equals(transactionTemplate.execute(tx -> expire(id, now)))) {
-                        expired++;
-                    }
-                } catch (RuntimeException e) {
-                    log.error("예약 만료 처리 실패 reservationId={}", id, e);
-                }
-            }
-            return expired;
-        }
-
-        /** 행을 잠근 뒤 다시 확인한다. 그 사이 결제·취소로 상태가 바뀌었으면 건드리지 않는다. */
-        private boolean expire(Long reservationId, LocalDateTime now) {
-            Reservation reservation = reservationRepository.findByIdForUpdate(reservationId).orElse(null);
-            if (reservation == null || !reservation.isStatus(Status.PENDING)
-                    || reservation.getHoldExpiresAt().isAfter(now)) {
-                return false;
-            }
-            reservation.cancel(now);
-            inventoryService.release(reservationId);
-            recordHistory(reservationId, null, Status.PENDING, Status.CANCELLED, "결제 시간 만료", now);
-            return true;
-        }
-
-        //--------------------내부
-
+//--------------------내부
 
 
         private void recordHistory(Long reservationId, Long changedBy, Status previous, Status next, String reason,
@@ -279,6 +323,21 @@ import com.preen.preen_backend.reservation.service.TempUserService.UserMeRespons
             } catch (JacksonException e) {
                 throw new IllegalStateException(e);
             }
+        }
+
+        /** 예약 때 저장한 환불정책 스냅샷(RefundPolicyResponse JSON)에서 규칙을 읽는다. */
+        private List<RefundRule> readRefundRules(Reservation reservation) {
+            List<RefundRule> rules;
+            try {
+                rules = objectMapper.readValue(reservation.getRefundPolicySnapshot(), RefundPolicyResponse.class).rules();
+            } catch (JacksonException e) {
+                throw new IllegalStateException("환불정책 스냅샷을 읽을 수 없습니다. reservationId=" + reservation.getId(), e);
+            }
+            // 규칙이 없을 때 0%로 계산하면 사용자가 전액을 잃으므로, 환불 계산 전에 실패시킨다.
+            if (rules == null || rules.isEmpty()) {
+                throw new IllegalStateException("환불정책 스냅샷에 환불 규칙이 없습니다. reservationId=" + reservation.getId());
+            }
+            return rules;
         }
 
 
