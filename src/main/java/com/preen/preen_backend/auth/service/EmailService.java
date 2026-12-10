@@ -55,6 +55,30 @@ public class EmailService {
         }
     }
 
+
+    //호스트 사업자 심사 결과(승인, 반려)를 알립니다.
+    public void sendHostReviewResult(String email, boolean approved, String rejectReason){
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(properties.mailFrom());
+        message.setTo(email);
+        if (approved) {
+            message.setSubject("[PREEN] 호스트 사업자 등록 승인 안내");
+            message.setText("""
+                    사업자 등록이 승인되었습니다.
+                    호스트 권한을 적용하려면 로그아웃한 뒤 다시 로그인해 주세요.
+                    다시 로그인하면 호스트 센터에서 숙소를 등록할 수 있습니다.""");
+        } else {
+            message.setSubject("[PREEN] 호스트 사업자 등록 심사 결과 안내");
+            message.setText("""
+                    사업자 등록 신청이 반려되었습니다.
+                    반려 사유: %s
+                    내용을 확인한 뒤 다시 신청해 주세요.""".formatted(rejectReason));
+        }
+        send(message);
+    }
+
+
+
     private void send(SimpleMailMessage message) {
         try {
             sender.send(message);

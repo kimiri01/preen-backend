@@ -2,10 +2,7 @@ package com.preen.preen_backend.host.service;
 
 
 
-import com.preen.preen_backend.auth.service.UserRoleService;
 import com.preen.preen_backend.common.exception.BusinessException;
-import com.preen.preen_backend.common.security.AccessTokenIssuer;
-import com.preen.preen_backend.common.security.UserRole;
 import com.preen.preen_backend.host.entity.BusinessRegistrationNo;
 import com.preen.preen_backend.host.entity.HostBusiness;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,43 +25,58 @@ public class HostService {
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     private final HostBusinessRepository businessRepository;
-    private final UserRoleService userRoleService;
-    private final AccessTokenIssuer accessTokenIssuer;
 
     /**
-     * 사업자 등록. 번호 형식 검증을 통과하면 바로 APPROVED로 저장하고 회원 역할을 HOST로 바꾼다.
-     * 기존 액세스 토큰에는 예전 역할이 들어 있으므로 새 토큰을 응답에 담는다.
-     *
+     * 사업자 신청. 번호 형식 검증을 통과하면 PENDING으로 저장한다. 역할은 관리자가 승인할 때 HOST로 바뀐다.
+     * 반려된 회원이 다시 신청하면 기존 신청을 고쳐 PENDING으로 되돌린다.
+     * 승인되면 메일로 재로그인을 안내하므로 여기서는 토큰을 새로 발급하지 않는다.
      */
     @Transactional
-    public RegisterResponse register(Long userId, String sessionId, RegisterRequest request){
+    public BusinessResponse register(Long userId, RegisterRequest request){
         String registrationNo = BusinessRegistrationNo.nomalize(request.businessRegistrationNo())
                 .orElseThrow(()-> new BusinessException(HostErrorCode.INVALID_REGISTRATION_NO));
-        if(businessRepository.existsByHostUserId(userId)){
+        String businessName = request.businessName().trim();
+
+        Optional<HostBusiness> existing = businessRepository.findFirstByHostUserIdOrderByIdAsc(userId);
+
+        boolean canReapply = existing.map(HostBusiness::isRejected).orElse(false);
+        if(existing.isPresent() && !canReapply){
             throw new BusinessException(HostErrorCode.BUSINESS_ALREADY_REGISTERED);
         }
-        if(businessRepository.existsByBusinessRegistrationNo(registrationNo)){
+
+        boolean usedByOtherUser = businessRepository.findByBusinessRegistrationNo(registrationNo)
+                .filter(other -> !other.getHostUserId().equals(userId))
+                .isPresent();
+        if(usedByOtherUser){
             throw new BusinessException(HostErrorCode.DUPLICATE_REGISTRATION_NO);
         }
 
         HostBusiness business;
+        if(canReapply){
+            business = existing.get();
+            business.reapply(businessName, registrationNo);
+        } else {
+            business = HostBusiness.pending(userId, businessName, registrationNo, LocalDateTime.now(KST));
+        }
+
         try{
-            business = businessRepository.saveAndFlush(HostBusiness.approved(
-                    userId, request.businessName().trim(), registrationNo, LocalDateTime.now(KST)));
+            business = businessRepository.saveAndFlush(business);
         }catch (DataIntegrityViolationException e){
             throw new BusinessException(HostErrorCode.DUPLICATE_REGISTRATION_NO);
         }
-
-        // 기존 코드: tempToken / tempTokenTTL 부분 삭제하고 아래로 교체
-        UserRole role = userRoleService.promoteToHost(userId);
-        String accessToken = accessTokenIssuer.issue(userId, role, sessionId);
-
-        return new RegisterResponse(
-                BusinessResponse.from(business),
-                accessToken,
-                AccessTokenIssuer.TOKEN_LIFETIME.toSeconds());
+        return BusinessResponse.from(business);
 
     }
+
+
+    /** 내 사업자 신청 상태(심사 중·승인·반려)와 반려 사유를 돌려준다. */
+    @Transactional(readOnly = true)
+    public BusinessResponse getMyBusiness(Long userId) {
+        return businessRepository.findFirstByHostUserIdOrderByIdAsc(userId)
+                .map(BusinessResponse::from)
+                .orElseThrow(() -> new BusinessException(HostErrorCode.BUSINESS_NOT_FOUND));
+    }
+
 
 
 
