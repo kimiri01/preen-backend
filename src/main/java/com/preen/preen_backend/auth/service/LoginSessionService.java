@@ -44,6 +44,16 @@ public class LoginSessionService {
     @Transactional(noRollbackFor = LoginRejectedException.class)
     public SessionTokens login(String email, String password, boolean rememberMe) {
         User user = accounts.authenticate(email, password);
+        return openSession(user, rememberMe);
+    }
+
+    // 패스워드리스 앱 승인(auth "Y")이 확인된 회원에게 새 세션과 토큰을 만들어 줍니다.
+    public SessionTokens loginApprovedUser(long userId, boolean rememberMe) {
+        return openSession(activeUser(userId), rememberMe);
+    }
+
+    // 새 세션과 토큰을 만들고 기존 세션을 교체합니다.
+    private SessionTokens openSession(User user, boolean rememberMe) {
         String sessionId = UUID.randomUUID().toString();
         String refreshToken = newRefreshToken(user.getId(), sessionId, rememberMe);
         String accessToken = tokenIssuer.getObject().issue(user.getId(), user.getRole(), sessionId);
