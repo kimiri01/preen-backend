@@ -33,16 +33,9 @@ public class InquiryController {
             @AuthenticationPrincipal AuthenticatedUser authUser,
             @Valid @RequestBody InquiryCreateRequest request
     ) {
-        // 게스트 회원만 문의를 작성할 수 있도록 권한을 확인합니다.
-        if (authUser.role() != UserRole.GUEST) {
-            throw new BusinessException(
-                    InquiryErrorCode.INQUIRY_ACCESS_DENIED
-            );
-        }
-
         return ApiResponse.ok(
                 inquiryCommandService.createInquiry(
-                        authUser.userId(),
+                        authUser,
                         request
                 )
         );
