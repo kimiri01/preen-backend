@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
-/** 문의 작성 API의 회원 권한을 검증합니다. */
+/** 문의 작성 API의 요청 전달 및 응답 처리를 검증합니다. */
 @ExtendWith(MockitoExtension.class)
 class InquiryControllerTest {
 
@@ -39,46 +39,36 @@ class InquiryControllerTest {
             );
 
     @Test
-    @DisplayName("게스트 회원은 문의를 작성할 수 있다")
+    @DisplayName("인증된 회원과 문의 작성 요청을 서비스에 전달한다")
     void guestCanCreateInquiry() {
         AuthenticatedUser authUser =
                 new AuthenticatedUser(1L, UserRole.GUEST, "test-session");
 
-        when(inquiryCommandService.createInquiry(1L, request))
-                .thenReturn(new InquiryCreateResponse(
-                        10L,
-                        "PENDING",
-                        Instant.parse("2026-12-08T01:00:00Z")
-                ));
+        InquiryCreateResponse response = new InquiryCreateResponse(
+                10L,
+                "PENDING",
+                Instant.parse("2026-12-08T01:00:00Z")
+        );
+
+        when(inquiryCommandService.createInquiry(authUser, request))
+                .thenReturn(response);
 
         assertThat(inquiryController.createInquiry(authUser, request))
                 .isNotNull();
 
-        verify(inquiryCommandService).createInquiry(1L, request);
+        verify(inquiryCommandService).createInquiry(authUser, request);
     }
 
     @Test
-    @DisplayName("호스트 회원은 문의 작성 권한이 없다")
-    void hostCannotCreateInquiry() {
+    @DisplayName("서비스에서 발생한 문의 작성 권한 오류를 전달한다")
+    void propagatesAccessDeniedException() {
         AuthenticatedUser authUser =
                 new AuthenticatedUser(2L, UserRole.HOST, "test-session");
 
-        assertThatThrownBy(() ->
-                inquiryController.createInquiry(authUser, request))
-                .isInstanceOfSatisfying(
-                        BusinessException.class,
-                        exception -> assertThat(exception.getErrorCode())
-                                .isEqualTo(InquiryErrorCode.INQUIRY_ACCESS_DENIED)
-                );
-
-        verifyNoInteractions(inquiryCommandService);
-    }
-
-    @Test
-    @DisplayName("관리자는 게스트 문의 작성 권한이 없다")
-    void adminCannotCreateInquiry() {
-        AuthenticatedUser authUser =
-                new AuthenticatedUser(3L, UserRole.ADMIN, "test-session");
+        when(inquiryCommandService.createInquiry(authUser, request))
+                .thenThrow(new BusinessException(
+                        InquiryErrorCode.INQUIRY_ACCESS_DENIED
+                ));
 
         assertThatThrownBy(() ->
                 inquiryController.createInquiry(authUser, request))
@@ -88,6 +78,6 @@ class InquiryControllerTest {
                                 .isEqualTo(InquiryErrorCode.INQUIRY_ACCESS_DENIED)
                 );
 
-        verifyNoInteractions(inquiryCommandService);
+        verify(inquiryCommandService).createInquiry(authUser, request);
     }
 }
