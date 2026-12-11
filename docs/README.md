@@ -5,6 +5,7 @@
 ```text
 docs/
 ├─ README.md → 문서 안내
+├─ db-migration-guide.md → 공용 RDS 테이블 변경 순서·SQL 위험도·공용 데이터 규칙
 ├─ deploy-runbook.md → 릴리스 순서·배포 확인·CD 실패 시 수동 배포·롤백
 ├─ signup-guide.md → 가입 순서·테이블 연결·API·보안 역할
 └─ terms/
@@ -15,6 +16,7 @@ docs/
 ```
 
 - [회원가입 구현 가이드](signup-guide.md)
+- [DB 변경 팀 규칙 (공용 RDS)](db-migration-guide.md)
 - [약관 관리 가이드](terms/README.md)
 - [백엔드 배포 런북](deploy-runbook.md)
 
