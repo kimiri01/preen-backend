@@ -5,6 +5,7 @@
 ```text
 docs/
 ├─ README.md → 문서 안내
+├─ deploy-runbook.md → 릴리스 순서·배포 확인·CD 실패 시 수동 배포·롤백
 ├─ signup-guide.md → 가입 순서·테이블 연결·API·보안 역할
 └─ terms/
    ├─ README.md → 약관 버전 관리·수정 위치·확정할 운영 정보
@@ -15,5 +16,6 @@ docs/
 
 - [회원가입 구현 가이드](signup-guide.md)
 - [약관 관리 가이드](terms/README.md)
+- [백엔드 배포 런북](deploy-runbook.md)
 
 문서에는 실제 환경변수 비밀값, 비밀번호, 발급 토큰을 기록하지 않습니다.

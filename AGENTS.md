@@ -32,7 +32,7 @@
 
 ```text
 com.preen.preen_backend
-├── common/        여러 기능이 쓰는 코드 (config, entity, exception, response, security, util)
+├── common/        여러 기능이 쓰는 코드 (config, crypto, entity, exception, response, security, storage, util)
 └── <기능>/        accommodation, auth, ...
     ├── controller/   HTTP 요청을 받고 Service를 호출해 ApiResponse로 반환
     ├── service/      업무 규칙, 검증, 트랜잭션
