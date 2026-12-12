@@ -185,6 +185,13 @@ import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
                 throw new BusinessException(ReservationErrorCode.NOT_CANCELLABLE);
             }
 
+            //결과를 모르는 결제가 있으면 대사 스케줄러가 정리할 때까지 취소하지 않는다.
+            boolean approvalInProgress = reservation.isStatus(Status.PENDING)
+                    && paymentRefunder.isApprovalInProgress(reservationId);
+            if(approvalInProgress){
+                throw new BusinessException(ReservationErrorCode.PAYMENT_IN_PROGRESS);
+            }
+
             Status previous = reservation.getStatus();
             boolean hasReason = request != null && request.reason() != null && !request.reason().isBlank();
             String reason = hasReason ? request.reason().trim() : "사용자 취소";
@@ -230,6 +237,9 @@ import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
             Reservation reservation = reservationRepository.findByIdForUpdate(reservationId).orElse(null);
             if (reservation == null || !reservation.isStatus(Status.PENDING)
                     || reservation.getHoldExpiresAt().isAfter(now)) {
+                return false;
+            }
+            if(paymentRefunder.isApprovalInProgress(reservationId)){
                 return false;
             }
             reservation.cancel(now);

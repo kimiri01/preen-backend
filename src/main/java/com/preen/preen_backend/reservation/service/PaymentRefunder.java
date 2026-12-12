@@ -10,4 +10,8 @@ public interface PaymentRefunder {
 
     /** 예약의 PAID 결제를 refundAmount만큼 취소하고 환불 기록을 남긴다. PAID 결제가 없으면 아무것도 하지 않는다. */
     void refund(Long reservationId, BigDecimal refundAmount, BigDecimal penaltyAmount, String reason);
+
+    /** 결과를 모르는 승인(APPROVING)이 있는지 확인한다. 예약 행을 잠근 트랜잭션 안에서 부른다.*/
+    boolean isApprovalInProgress(Long reservationId);
+
 }

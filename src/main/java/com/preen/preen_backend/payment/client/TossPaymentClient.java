@@ -65,6 +65,22 @@ public class TossPaymentClient {
         return requireCompletedPayment(request, approval);
     }
 
+    //결제의 현재 상태(DONE, CANCELED, ABORTED 등)를 조회합니다. 주문, 결제 키, 금액이 맞을 때만 그대로 돌려줍니다.
+    public Approval lookupPayment(ConfirmRequest request){
+        String secretKey = testSecretKey();
+        Approval approval;
+        try {
+            approval = restClient.get()
+                    .uri("/v1/payments/{paymentKey}", request.paymentKey())
+                    .headers(headers -> headers.setBasicAuth(secretKey, ""))
+                    .retrieve()
+                    .body(Approval.class);
+        } catch (RestClientException error){
+                throw new BusinessException(PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE);
+        }
+        return validateApproval(request, approval);
+    }
+
     // 결제를 cancelAmount만큼 취소합니다. 같은 idempotencyKey로 다시 부르면 토스가 처음 결과를 돌려줍니다.
     public void cancel(String paymentKey, BigDecimal cancelAmount, String cancelReason, String idempotencyKey) {
         String secretKey = testSecretKey();

@@ -81,6 +81,13 @@ public class PaymentReservationRepository {
                 .update();
     }
 
+    public Optional<Long> findUserId(long reservationId){
+        return jdbcClient.sql("SELECT user_id FROM reservations WHERE id= :reservationId")
+                .param("reservationId", reservationId)
+                .query(Long.class)
+                .optional();
+    }
+
     public record PaymentReservation(
             String reservationNo,
             BigDecimal totalPrice,
