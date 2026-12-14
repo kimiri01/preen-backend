@@ -1,7 +1,9 @@
 package com.preen.preen_backend.payment.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -21,6 +23,7 @@ import com.preen.preen_backend.payment.repository.PaymentRepository;
 import com.preen.preen_backend.payment.repository.RefundRepository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -99,6 +102,39 @@ class PaymentRefundServiceTest {
         assertEquals(Status.PAID, payment.getStatus());
         verify(refunds, never()).save(any());
         verify(paymentLogs).record(PAYMENT_ID, EventType.CANCEL_FAILED, "PAYMENT_TOSS_CANCEL_FAILED");
+    }
+
+    @Test
+    @DisplayName("확정할 수 없는 승인 결제는 위약금 없이 전액 취소하고 기록한다")
+    void refundInFullCancelsWholeAmount() {
+        service.refundInFull(payment, "예약 확정 불가로 결제 취소");
+
+        verify(toss).cancel("payment-key", AMOUNT, "예약 확정 불가로 결제 취소", "cancel-" + PAYMENT_ID);
+        assertEquals(Status.REFUNDED, payment.getStatus());
+        Refund saved = savedRefund();
+        assertEquals(0, AMOUNT.compareTo(saved.getAmount()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(saved.getPenaltyAmount()));
+    }
+
+    @Test
+    @DisplayName("토스에서 이미 취소된 결제는 토스를 다시 부르지 않고 환불 기록만 남긴다")
+    void recordCanceledInFullSkipsToss() {
+        service.recordCanceledInFull(payment, "예약 확정 불가로 결제 취소");
+
+        verifyNoInteractions(toss);
+        assertEquals(Status.REFUNDED, payment.getStatus());
+        assertEquals(0, AMOUNT.compareTo(savedRefund().getAmount()));
+    }
+
+    @Test
+    @DisplayName("APPROVING 결제가 있으면 승인 진행 중으로 본다")
+    void approvalInProgressWhenApprovingPaymentExists() {
+        when(payments.findByReservationIdAndStatusForUpdate(RESERVATION_ID, Status.APPROVING))
+                .thenReturn(List.of(payment))
+                .thenReturn(List.of());
+
+        assertTrue(service.isApprovalInProgress(RESERVATION_ID));
+        assertFalse(service.isApprovalInProgress(RESERVATION_ID));
     }
 
     private Refund savedRefund() {

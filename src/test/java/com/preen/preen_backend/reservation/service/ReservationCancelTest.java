@@ -111,7 +111,20 @@ class ReservationCancelTest {
 
         assertEquals("CANCELLED", response.status());
         verify(inventoryService).release(RESERVATION_ID);
-        verifyNoInteractions(paymentRefunder);
+        verify(paymentRefunder, never()).refund(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("결과를 모르는 결제(APPROVING)가 있으면 PENDING 예약을 취소하지 않는다")
+    void cannotCancelWhileApprovalInProgress() {
+        Reservation reservation = reservation(LocalDate.now(KST).plusDays(5));
+        when(reservationRepository.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(reservation));
+        when(paymentRefunder.isApprovalInProgress(RESERVATION_ID)).thenReturn(true);
+
+        assertError(ReservationErrorCode.PAYMENT_IN_PROGRESS);
+        assertEquals(Status.PENDING, reservation.getStatus());
+        verifyNoInteractions(inventoryService);
+        verify(historyRepository, never()).save(any());
     }
 
     @Test

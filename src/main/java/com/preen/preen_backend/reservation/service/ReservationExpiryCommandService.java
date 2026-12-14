@@ -26,6 +26,8 @@ public class ReservationExpiryCommandService {
     private final ReservationStatusHistoryRepository historyRepository;
     private final InventoryService inventoryService;
     private final TransactionTemplate transactionTemplate;
+    /** 결과를 모르는 결제(APPROVING)가 있는지 확인한다. */
+    private final PaymentRefunder paymentRefunder;
 
     /**
      * 결제 제한 시간이 지난 PENDING 예약을 취소한다.
@@ -53,6 +55,10 @@ public class ReservationExpiryCommandService {
         Reservation reservation = reservationRepository.findByIdForUpdate(reservationId).orElse(null);
         if (reservation == null || !reservation.isStatus(Status.PENDING)
                 || reservation.getHoldExpiresAt().isAfter(now)) {
+            return false;
+        }
+        // 결과를 모르는 결제가 있으면 대사 스케줄러가 정리할 때까지 만료하지 않는다.
+        if (paymentRefunder.isApprovalInProgress(reservationId)) {
             return false;
         }
         reservation.cancel(now);

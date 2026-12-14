@@ -36,8 +36,9 @@ class ReservationExpiryCommandServiceTest {
             mock(ReservationStatusHistoryRepository.class);
     private final InventoryService inventoryService = mock(InventoryService.class);
     private final TransactionTemplate transactionTemplate = mock(TransactionTemplate.class);
+    private final PaymentRefunder paymentRefunder = mock(PaymentRefunder.class);
     private final ReservationExpiryCommandService service = new ReservationExpiryCommandService(
-            reservationRepository, historyRepository, inventoryService, transactionTemplate);
+            reservationRepository, historyRepository, inventoryService, transactionTemplate, paymentRefunder);
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -77,6 +78,23 @@ class ReservationExpiryCommandServiceTest {
 
         assertEquals(0, expired);
         assertEquals(Status.CONFIRMED, reservation.getStatus());
+        verify(inventoryService, never()).release(any());
+        verify(historyRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("결과를 모르는 결제(APPROVING)가 있으면 만료를 미룬다")
+    void waitsWhileApprovalInProgress() {
+        Reservation reservation = pendingReservation(LocalDateTime.now(KST).minusMinutes(1));
+        when(reservationRepository.findIdsByStatusAndHoldExpired(eq(Status.PENDING), any()))
+                .thenReturn(List.of(1L));
+        when(reservationRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(reservation));
+        when(paymentRefunder.isApprovalInProgress(1L)).thenReturn(true);
+
+        int expired = service.expireOverdue();
+
+        assertEquals(0, expired);
+        assertEquals(Status.PENDING, reservation.getStatus());
         verify(inventoryService, never()).release(any());
         verify(historyRepository, never()).save(any());
     }
