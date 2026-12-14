@@ -89,6 +89,7 @@ public class PasswordResetService {
             throw new BusinessException(AuthErrorCode.PASSWORD_INVALID);
         }
         accountCredentials.changePassword(passwordEncoder.encode(newPassword), now);
+        accountCredentials.clearLoginFailures();
         resetToken.markUsed(now);
 
         // 이메일 인증으로 비밀번호를 다시 정하면 앱 승인 로그인을 해지합니다 (휴대폰 분실 복구 경로).

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -23,17 +24,19 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.common.storage.StorageClient;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.RoomRepository;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.host.dto.HostDtos.BusinessInfo;
+import com.preen.preen_backend.host.exception.HostErrorCode;
 import com.preen.preen_backend.host.service.HostService;
 
 /**
- * 호스트용 조회(숙소 주인 확인, 호스트 객실 ID 목록) 단위 테스트.
+ * 숙소 주인 확인·호스트 객실 ID 목록(AccommodationOwnerQueryService) 단위 테스트.
  */
-class AccommodationHostQueryServiceTest {
+class AccommodationOwnerQueryServiceTest {
 
 	private static final Long HOST_USER_ID = 7L;
 	private static final Long BUSINESS_ID = 100L;
@@ -43,11 +46,15 @@ class AccommodationHostQueryServiceTest {
 	@Mock private RoomRepository roomRepository;
 	@Mock private HostService hostService;
 
-	@InjectMocks private AccommodationQueryService service;
+	// 사진 key → URL 변환. 테스트에서는 받은 값을 그대로 돌려준다.
+	@Mock private StorageClient storageClient;
+
+	@InjectMocks private AccommodationOwnerQueryService service;
 
 	@BeforeEach
 	void setUp() {
 		MockitoAnnotations.openMocks(this);
+		when(storageClient.urlFor(any())).thenAnswer(invocation -> invocation.getArgument(0));
 	}
 
 	// ===== isOwnedBy =====
@@ -112,6 +119,19 @@ class AccommodationHostQueryServiceTest {
 
 		assertEquals(AccommodationErrorCode.NOT_OWNER, exception.getErrorCode());
 		verify(roomRepository, never()).findIdsByAccommodationId(anyLong());
+	}
+
+	@Test
+	@DisplayName("사업자 정보가 없는 회원이 전체 객실을 조회하면 BUSINESS_NOT_FOUND 오류이고 객실은 조회하지 않는다")
+	void getRoomIdsOfHost_withoutBusiness() {
+		when(hostService.getBusinessOf(HOST_USER_ID))
+				.thenThrow(new BusinessException(HostErrorCode.BUSINESS_NOT_FOUND));
+
+		BusinessException exception = assertThrows(BusinessException.class,
+				() -> service.getRoomIdsOfHost(HOST_USER_ID, null));
+
+		assertEquals(HostErrorCode.BUSINESS_NOT_FOUND, exception.getErrorCode());
+		verify(roomRepository, never()).findIdsByHostBusinessId(anyLong());
 	}
 
 	// ===== 테스트용 데이터 만들기 =====

@@ -2,7 +2,8 @@ package com.preen.preen_backend.accommodation.controller;
 
 
 
-import com.preen.preen_backend.accommodation.service.HostAccommodationService;
+import com.preen.preen_backend.accommodation.service.HostAccommodationCommandService;
+import com.preen.preen_backend.accommodation.service.HostAccommodationQueryService;
 import com.preen.preen_backend.common.response.ApiResponse;
 import com.preen.preen_backend.common.security.AuthenticatedUser;
 import jakarta.validation.Valid;
@@ -18,13 +19,14 @@ import com.preen.preen_backend.accommodation.dto.RefundDtos.*;
 @RequiredArgsConstructor
 public class HostAccommodationController {
 
-    private final HostAccommodationService hostAccommodationService;
+    private final HostAccommodationCommandService hostAccommodationCommandService;
+    private final HostAccommodationQueryService hostAccommodationQueryService;
 
 
     @PostMapping
     public ApiResponse<HostAccommodationDetail> create(@AuthenticationPrincipal AuthenticatedUser authUser,
                                                        @Valid @RequestBody AccommodationCreateRequest request) {
-        return ApiResponse.ok(hostAccommodationService.create(authUser.userId(), request));
+        return ApiResponse.ok(hostAccommodationCommandService.create(authUser.userId(), request));
     }
 
     /**
@@ -32,7 +34,7 @@ public class HostAccommodationController {
      */
     @GetMapping
     public ApiResponse<List<HostAccommodationSummary>> getMine(@AuthenticationPrincipal AuthenticatedUser authUser) {
-        return ApiResponse.ok(hostAccommodationService.getMine(authUser.userId()));
+        return ApiResponse.ok(hostAccommodationQueryService.getMine(authUser.userId()));
     }
 
 
@@ -42,7 +44,7 @@ public class HostAccommodationController {
     @GetMapping("/{id}")
     public ApiResponse<HostAccommodationDetail> getMyDetail(@AuthenticationPrincipal AuthenticatedUser authUser,
                                                             @PathVariable Long id) {
-        return ApiResponse.ok(hostAccommodationService.getMyDetail(authUser.userId(), id));
+        return ApiResponse.ok(hostAccommodationQueryService.getMyDetail(authUser.userId(), id));
     }
 
 
@@ -53,7 +55,7 @@ public class HostAccommodationController {
     public ApiResponse<HostAccommodationDetail> update(@AuthenticationPrincipal AuthenticatedUser authUser,
                                                        @PathVariable Long id,
                                                        @Valid @RequestBody AccommodationUpdateRequest request) {
-        return ApiResponse.ok(hostAccommodationService.update(authUser.userId(), id, request));
+        return ApiResponse.ok(hostAccommodationCommandService.update(authUser.userId(), id, request));
     }
 
     //객실 등록
@@ -61,7 +63,7 @@ public class HostAccommodationController {
     public ApiResponse<RoomResponse> addRoom(@AuthenticationPrincipal AuthenticatedUser authUser,
                                              @PathVariable Long id,
                                              @Valid @RequestBody RoomCreateRequest request) {
-        return ApiResponse.ok(hostAccommodationService.addRoom(authUser.userId(), id, request));
+        return ApiResponse.ok(hostAccommodationCommandService.addRoom(authUser.userId(), id, request));
     }
 
 
@@ -73,7 +75,7 @@ public class HostAccommodationController {
                                                 @PathVariable Long id,
                                                 @PathVariable Long roomId,
                                                 @Valid @RequestBody RoomUpdateRequest request) {
-        return ApiResponse.ok(hostAccommodationService.updateRoom(authUser.userId(), id, roomId, request));
+        return ApiResponse.ok(hostAccommodationCommandService.updateRoom(authUser.userId(), id, roomId, request));
     }
 
     /**
@@ -84,7 +86,7 @@ public class HostAccommodationController {
                                                       @PathVariable Long id,
                                                       @PathVariable Long roomId,
                                                       @Valid @RequestBody RoomStatusUpdateRequest request) {
-        return ApiResponse.ok(hostAccommodationService.changeRoomStatus(authUser.userId(), id, roomId, request));
+        return ApiResponse.ok(hostAccommodationCommandService.changeRoomStatus(authUser.userId(), id, roomId, request));
     }
 
 
@@ -92,27 +94,27 @@ public class HostAccommodationController {
     public ApiResponse<RefundPolicyResponse> putRefundPolicy(@AuthenticationPrincipal AuthenticatedUser authUser,
                                                              @PathVariable Long id,
                                                              @Valid @RequestBody RefundPolicyRequest request) {
-        return ApiResponse.ok(hostAccommodationService.putRefundPolicy(authUser.userId(), id, request));
+        return ApiResponse.ok(hostAccommodationCommandService.putRefundPolicy(authUser.userId(), id, request));
     }
 
     @PostMapping("/{id}/review-request")
     public ApiResponse<ListingStatusResponse> requestReview(@AuthenticationPrincipal AuthenticatedUser authUser,
                                                             @PathVariable Long id) {
-        return ApiResponse.ok(hostAccommodationService.requestReview(authUser.userId(), id));
+        return ApiResponse.ok(hostAccommodationCommandService.requestReview(authUser.userId(), id));
     }
 
     /** 숨김 (LISTED → HIDDEN) */
     @PostMapping("/{id}/hide")
     public ApiResponse<ListingStatusResponse> hide(@AuthenticationPrincipal AuthenticatedUser authUser,
                                                    @PathVariable Long id) {
-        return ApiResponse.ok(hostAccommodationService.hide(authUser.userId(), id));
+        return ApiResponse.ok(hostAccommodationCommandService.hide(authUser.userId(), id));
     }
 
     /** 다시 공개 (HIDDEN → LISTED) */
     @PostMapping("/{id}/show")
     public ApiResponse<ListingStatusResponse> show(@AuthenticationPrincipal AuthenticatedUser authUser,
                                                    @PathVariable Long id) {
-        return ApiResponse.ok(hostAccommodationService.show(authUser.userId(), id));
+        return ApiResponse.ok(hostAccommodationCommandService.show(authUser.userId(), id));
     }
 
 
