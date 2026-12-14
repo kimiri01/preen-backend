@@ -66,5 +66,13 @@ public class ReservationController {
         return ApiResponse.ok(reservationService.getDetailForHost(authUser.userId(),reservationNo));
     }
 
+    /** 예약 취소. 결제된 예약이면 환불정책에 따라 환불하고, 응답의 refund에 환불 내역을 담는다. 본문은 없어도 된다. */
+    @PostMapping("/api/reservations/{id}/cancel")
+    public ApiResponse<ReservationResponse> cancel(@AuthenticationPrincipal AuthenticatedUser authUser,
+                                                   @PathVariable Long id,
+                                                   @Valid @RequestBody(required = false) CancelRequest request) {
+        return ApiResponse.ok(reservationService.cancel(authUser.userId(), id, request));
+    }
+
 
 }

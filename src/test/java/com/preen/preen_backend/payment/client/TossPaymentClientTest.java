@@ -83,6 +83,21 @@ class TossPaymentClientTest {
         assertUnavailable();
     }
 
+    @Test
+    void lookupPaymentReturnsAnyStatusOfTheSameOrder() {
+        expectLookup("CANCELED", 120000);
+
+        assertEquals("CANCELED", client.lookupPayment(REQUEST).status());
+    }
+
+    @Test
+    void lookupPaymentWithMismatchedAmountIsUnavailable() {
+        expectLookup("DONE", 1000);
+
+        BusinessException error = assertThrows(BusinessException.class, () -> client.lookupPayment(REQUEST));
+        assertEquals(PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE, error.getErrorCode());
+    }
+
     private void assertUnavailable() {
         BusinessException error = assertThrows(BusinessException.class, () -> client.confirm(REQUEST));
         assertEquals(PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE, error.getErrorCode());

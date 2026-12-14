@@ -13,7 +13,9 @@ public enum ReservationErrorCode implements ErrorCode {
     ROOM_NOT_AVAILABLE(HttpStatus.CONFLICT, "예약할 수 없는 객실입니다."),
     NOT_CANCELLABLE(HttpStatus.CONFLICT, "취소할 수 없는 예약입니다."),
     INVALID_SEARCH_RANGE(HttpStatus.BAD_REQUEST, "검색 시작일이 종료일보다 늦습니다."),
-    SELF_RESERVATION_NOT_ALLOWED(HttpStatus.FORBIDDEN, "본인이 등록한 숙소는 예약할 수 없습니다.");
+    SELF_RESERVATION_NOT_ALLOWED(HttpStatus.FORBIDDEN, "본인이 등록한 숙소는 예약할 수 없습니다."),
+    PAYMENT_IN_PROGRESS(HttpStatus.CONFLICT, "결제 결과를 확인하고 있습니다. 잠시 후 다시 시도해 주세요.");
+
 
     private final HttpStatus status;
     private final String message;

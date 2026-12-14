@@ -22,7 +22,9 @@ import org.hibernate.type.SqlTypes;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Payment extends BaseCreatedEntity {
-    public enum Status { READY, PAID, FAILED, REFUNDED }
+
+    //APPROVING : 토스에 승인을 요청하기 직전에 저장한다. 결과를 확인할 때까지 이 상태로 남는다.
+    public enum Status { READY, APPROVING, PAID, FAILED, REFUNDED }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -51,9 +53,10 @@ public class Payment extends BaseCreatedEntity {
     @Column(name = "paid_at")
     private LocalDateTime paidAt;
 
-    // 결과가 불확실한 승인 시도는 같은 결제 키로만 다시 확인합니다.
-    public void rememberApprovalAttempt(String paymentKey) {
+    //토스 승인 요청 전 결제 키와 함께 저장한다. 서버가 죽어도 대사 스케줄러가 이 키로 결과를 조회한다.
+    public void startApproval(String paymentKey){
         this.paymentKey = paymentKey;
+        this.status = Status.APPROVING;
     }
 
     // 토스 조회에서 해당 결제가 종료된 것으로 확인된 경우에만 호출합니다.
@@ -65,6 +68,11 @@ public class Payment extends BaseCreatedEntity {
         this.paymentKey = paymentKey;
         this.paidAt = paidAt;
         this.status = Status.PAID;
+    }
+
+    // 토스 결제 취소가 끝난 뒤 호출합니다. 부분 환불도 REFUNDED로 두고, 금액은 refunds에 남깁니다.
+    public void markRefunded() {
+        this.status = Status.REFUNDED;
     }
 
     public static Payment prepareTossPayment(long reservationId, String orderId, BigDecimal amount) {
