@@ -10,10 +10,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
-import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.AccommodationOwnerQueryService;
+import com.preen.preen_backend.accommodation.service.RefundPolicyQueryService;
+import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.inventory.service.InventoryService;
-import com.preen.preen_backend.payment.service.PaymentQueryService;
 import com.preen.preen_backend.reservation.entity.Reservation;
 import com.preen.preen_backend.reservation.entity.Reservation.Status;
 import com.preen.preen_backend.reservation.entity.ReservationStatusHistory;
@@ -27,22 +28,19 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.support.TransactionCallback;
-import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 예약 취소(ReservationService.cancel) 단위 테스트.
+ * 예약 취소(ReservationCommandService.cancel) 단위 테스트.
  * DB·토스 없이 Repository·재고·환불을 가짜(mock)로 바꿔서 취소 흐름과 환불 금액 계산을 검사합니다.
  */
 class ReservationCancelTest {
@@ -60,20 +58,28 @@ class ReservationCancelTest {
     @Mock private ReservationRepository reservationRepository;
     @Mock private ReservationPriceItemRepository priceItemRepository;
     @Mock private ReservationStatusHistoryRepository historyRepository;
-    @Mock private AccommodationQueryService accommodationQueryService;
+    @Mock private RoomQueryService roomQueryService;
+    @Mock private AccommodationOwnerQueryService accommodationOwnerQueryService;
+    @Mock private RefundPolicyQueryService refundPolicyQueryService;
     @Mock private InventoryService inventoryService;
     @Mock private RefundInfoProvider refundInfoProvider;
     @Mock private PaymentRefunder paymentRefunder;
-    @Mock private PaymentQueryService paymentQueryService;
-    @Mock private TransactionTemplate transactionTemplate;
+    @Mock private PaidAtProvider paidAtProvider;
 
-    @InjectMocks private ReservationService service;
+    private ReservationCommandService service;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
-        ReflectionTestUtils.setField(service, "objectMapper", JsonMapper.builder().build());
-        when(accommodationQueryService.getRoomInfo(1L)).thenReturn(new RoomInfo(1L, 10L, "제주 스테이", "오션뷰",
+        ObjectMapper objectMapper = JsonMapper.builder().build();
+        // 취소 응답은 상세 조회와 같은 변환을 쓰므로 진짜 ReservationQueryService에 가짜 의존성을 넣는다.
+        ReservationQueryService queryService = new ReservationQueryService(reservationRepository,
+                priceItemRepository, roomQueryService, refundInfoProvider, paidAtProvider, objectMapper);
+        // 취소에 쓰지 않는 회원 조회·예약 설정 자리에는 null을 넣는다.
+        service = new ReservationCommandService(reservationRepository, priceItemRepository, historyRepository,
+                null, roomQueryService, accommodationOwnerQueryService, refundPolicyQueryService, inventoryService,
+                paymentRefunder, queryService, null, objectMapper);
+        when(roomQueryService.getRoomInfo(1L)).thenReturn(new RoomInfo(1L, 10L, "제주 스테이", "오션뷰",
                 2, 4, new BigDecimal("20000"), new BigDecimal("120000"), true));
     }
 
@@ -119,29 +125,6 @@ class ReservationCancelTest {
         assertEquals(Status.PENDING, reservation.getStatus());
         verifyNoInteractions(inventoryService);
         verify(historyRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("결제 시간이 지난 PENDING 예약은 만료해 재고를 되돌린다")
-    void expireOverdueReservation() {
-        Reservation reservation = expiredReservation();
-
-        assertEquals(1, service.expireOverdue());
-
-        assertEquals(Status.CANCELLED, reservation.getStatus());
-        verify(inventoryService).release(RESERVATION_ID);
-    }
-
-    @Test
-    @DisplayName("결과를 모르는 결제(APPROVING)가 있으면 만료를 미룬다")
-    void expireWaitsWhileApprovalInProgress() {
-        Reservation reservation = expiredReservation();
-        when(paymentRefunder.isApprovalInProgress(RESERVATION_ID)).thenReturn(true);
-
-        assertEquals(0, service.expireOverdue());
-
-        assertEquals(Status.PENDING, reservation.getStatus());
-        verifyNoInteractions(inventoryService);
     }
 
     @Test
@@ -200,19 +183,6 @@ class ReservationCancelTest {
         BusinessException error = assertThrows(BusinessException.class,
                 () -> service.cancel(USER_ID, RESERVATION_ID, null));
         assertEquals(expected, error.getErrorCode());
-    }
-
-    // 결제 시간이 지난 예약 1건을 만들고, 만료가 쓰는 TransactionTemplate은 콜백을 바로 실행하게 한다.
-    @SuppressWarnings("unchecked")
-    private Reservation expiredReservation() {
-        Reservation reservation = reservation(LocalDate.now(KST).plusDays(5));
-        ReflectionTestUtils.setField(reservation, "holdExpiresAt", LocalDateTime.now(KST).minusMinutes(1));
-        when(reservationRepository.findIdsByStatusAndHoldExpired(eq(Status.PENDING), any()))
-                .thenReturn(List.of(RESERVATION_ID));
-        when(reservationRepository.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(reservation));
-        when(transactionTemplate.execute(any())).thenAnswer(call ->
-                ((TransactionCallback<Boolean>) call.getArgument(0)).doInTransaction(null));
-        return reservation;
     }
 
     private static Reservation reservation(LocalDate checkIn) {

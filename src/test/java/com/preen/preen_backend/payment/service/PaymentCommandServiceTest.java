@@ -28,6 +28,7 @@ import com.preen.preen_backend.payment.repository.PaymentReservationRepository.P
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +43,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * TransactionTemplate은 콜백을 바로 실행하는 가짜로 바꿔 DB 없이 흐름만 검사한다.
  */
 class PaymentCommandServiceTest {
+    /** 서비스가 한국 시간으로 만료를 판단하므로 테스트도 한국 시간으로 만든다 (CI 서버는 UTC). */
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final long USER_ID = 1L;
     private static final long RESERVATION_ID = 2L;
     private static final long PAYMENT_ID = 9L;
@@ -67,7 +70,7 @@ class PaymentCommandServiceTest {
         when(payments.findById(PAYMENT_ID)).thenReturn(Optional.of(payment));
         when(reservations.findUserId(RESERVATION_ID)).thenReturn(Optional.of(USER_ID));
         when(reservations.findOwnedReservationForUpdate(RESERVATION_ID, USER_ID))
-                .thenReturn(Optional.of(reservation("PENDING", LocalDateTime.now().plusMinutes(10))));
+                .thenReturn(Optional.of(reservation("PENDING", LocalDateTime.now(KST).plusMinutes(10))));
         when(reservations.findHeldInventoryIds(RESERVATION_ID)).thenReturn(List.of(3L));
         when(payments.findFirstByReservationIdAndStatusOrderByIdDesc(RESERVATION_ID, Status.READY))
                 .thenAnswer(call -> Optional.of(payment).filter(row -> row.getStatus() == Status.READY));
@@ -139,7 +142,7 @@ class PaymentCommandServiceTest {
     void approvingRetryAfterHoldExpiredStillConfirms() {
         payment.startApproval(request.paymentKey());
         when(reservations.findOwnedReservationForUpdate(RESERVATION_ID, USER_ID))
-                .thenReturn(Optional.of(reservation("PENDING", LocalDateTime.now().minusMinutes(1))));
+                .thenReturn(Optional.of(reservation("PENDING", LocalDateTime.now(KST).minusMinutes(1))));
         when(toss.lookupPayment(request)).thenReturn(approval("DONE"));
 
         assertEquals("CONFIRMED", service.confirmPayment(USER_ID, request).reservationStatus());
@@ -174,7 +177,7 @@ class PaymentCommandServiceTest {
     @Test
     void expiredReservationStopsBeforeTossApproval() {
         when(reservations.findOwnedReservationForUpdate(RESERVATION_ID, USER_ID))
-                .thenReturn(Optional.of(reservation("PENDING", LocalDateTime.now().minusMinutes(1))));
+                .thenReturn(Optional.of(reservation("PENDING", LocalDateTime.now(KST).minusMinutes(1))));
 
         assertError(PaymentErrorCode.PAYMENT_RESERVATION_EXPIRED, () -> service.confirmPayment(USER_ID, request));
 
@@ -198,7 +201,7 @@ class PaymentCommandServiceTest {
         LocalDateTime approvedAt = LocalDateTime.of(2026, 12, 2, 10, 30);
         payment.markPaid(request.paymentKey(), approvedAt);
         when(reservations.findOwnedReservationForUpdate(RESERVATION_ID, USER_ID))
-                .thenReturn(Optional.of(reservation("CONFIRMED", LocalDateTime.now().minusMinutes(1))));
+                .thenReturn(Optional.of(reservation("CONFIRMED", LocalDateTime.now(KST).minusMinutes(1))));
 
         var response = service.confirmPayment(USER_ID, request);
 

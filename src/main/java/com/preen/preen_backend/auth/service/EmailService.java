@@ -3,6 +3,7 @@ package com.preen.preen_backend.auth.service;
 import jakarta.mail.MessagingException;
 import lombok.RequiredArgsConstructor;
 import com.preen.preen_backend.auth.config.AuthProperties;
+import com.preen.preen_backend.auth.event.SecurityNoticeEvent;
 import com.preen.preen_backend.auth.exception.AuthErrorCode;
 import com.preen.preen_backend.common.exception.BusinessException;
 import org.springframework.beans.factory.annotation.Value;
@@ -55,7 +56,6 @@ public class EmailService {
         }
     }
 
-
     //호스트 사업자 심사 결과(승인, 반려)를 알립니다.
     public void sendHostReviewResult(String email, boolean approved, String rejectReason){
         SimpleMailMessage message = new SimpleMailMessage();
@@ -77,7 +77,21 @@ public class EmailService {
         send(message);
     }
 
-
+    // 비밀번호·앱 승인 로그인 변경을 알리고, 본인이 아니면 비밀번호 재설정을 안내합니다.
+    public void sendSecurityNotice(String email, SecurityNoticeEvent.Kind kind) {
+        String change = switch (kind) {
+            case PASSWORDLESS_REGISTERED -> "앱 승인 로그인이 등록되었습니다. 이제 비밀번호로는 로그인할 수 없습니다.";
+            case PASSWORDLESS_WITHDRAWN -> "앱 승인 로그인이 해지되고 새 비밀번호가 설정되었습니다.";
+            case PASSWORD_RESET -> "비밀번호가 재설정되었습니다.";
+        };
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(properties.mailFrom());
+        message.setTo(email);
+        message.setSubject("[PREEN] 계정 보안 정보 변경 안내");
+        message.setText(change + "\n본인이 한 변경이 아니라면 바로 비밀번호를 재설정해 주세요: "
+                + passwordResetPageUrl + "/request");
+        send(message);
+    }
 
     private void send(SimpleMailMessage message) {
         try {

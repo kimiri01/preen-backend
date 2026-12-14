@@ -3,9 +3,11 @@ package com.preen.preen_backend.auth.service;
 
 import com.preen.preen_backend.auth.entity.User;
 import com.preen.preen_backend.auth.entity.UserCredentials;
+import com.preen.preen_backend.auth.entity.UserPersonalInfo;
 import com.preen.preen_backend.auth.exception.AuthErrorCode;
 import com.preen.preen_backend.auth.repository.RedisLoginSessionRepository;
 import com.preen.preen_backend.auth.repository.UserCredentialsRepository;
+import com.preen.preen_backend.auth.repository.UserPersonalInfoRepository;
 import com.preen.preen_backend.auth.repository.UserRepository;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.security.AuthenticatedUser;
@@ -33,6 +35,7 @@ public class WithdrawalService {
     private final PasswordEncoder passwordEncoder;
     private final RateLimiter rateLimiter;
     private final Clock clock;
+    private final UserPersonalInfoRepository personalInfo;
 
     // 현재 비밀번호를 확인한 뒤 로그인한 회원 본인을 탈퇴 처리합니다.
     @Transactional
@@ -66,6 +69,10 @@ public class WithdrawalService {
 
         // 회원 상태와 탈퇴 시각을 기록합니다.
         user.withdraw(clock.instant());
+
+        // 같은 이메일로 다시 가입할 수 있도록 가입 확인용 이메일 해시를 비웁니다.
+        personalInfo.findById(userId)
+                .ifPresent(UserPersonalInfo::releaseEmail);
 
         // DB 커밋 성공 이후에만 Redis 세션을 정리합니다.
         TransactionSynchronizationManager.registerSynchronization(

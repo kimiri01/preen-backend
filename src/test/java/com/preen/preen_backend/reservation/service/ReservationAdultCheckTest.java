@@ -15,18 +15,18 @@ class ReservationAdultCheckTest {
     @Test
     @DisplayName("만 19세가 되는 날부터 예약할 수 있다")
     void exactly19() {
-        assertTrue(ReservationService.isAdult(LocalDate.of(2007, 12, 7), TODAY));
+        assertTrue(ReservationCommandService.isAdult(LocalDate.of(2007, 12, 7), TODAY));
     }
 
     @Test
     @DisplayName("하루라도 모자라면 예약할 수 없다")
     void oneDayShort() {
-        assertFalse(ReservationService.isAdult(LocalDate.of(2007, 12, 8), TODAY));
+        assertFalse(ReservationCommandService.isAdult(LocalDate.of(2007, 12, 8), TODAY));
     }
 
     @Test
     @DisplayName("생년월일이 없으면 예약할 수 없다")
     void noBirthDate() {
-        assertFalse(ReservationService.isAdult(null, TODAY));
+        assertFalse(ReservationCommandService.isAdult(null, TODAY));
     }
 }

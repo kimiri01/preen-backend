@@ -1,13 +1,15 @@
 package com.preen.preen_backend.common.storage;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * 로컬 디스크에 저장한 파일을 /uploads/** 로 내려준다.
+ * 로컬 디스크에 저장한 파일을 /uploads/** 로 내려준다. storage.type=local(기본값)일 때만 켜진다.
  */
 @Configuration
+@ConditionalOnProperty(name = "storage.type", havingValue = "local", matchIfMissing = true)
 public class LocalStorageWebConfig implements WebMvcConfigurer {
 
     private final LocalDiskStorageClient storageClient;
