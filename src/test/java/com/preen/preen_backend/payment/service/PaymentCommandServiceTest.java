@@ -70,7 +70,7 @@ class PaymentCommandServiceTest {
         when(payments.findById(PAYMENT_ID)).thenReturn(Optional.of(payment));
         when(reservations.findUserId(RESERVATION_ID)).thenReturn(Optional.of(USER_ID));
         when(reservations.findOwnedReservationForUpdate(RESERVATION_ID, USER_ID))
-                .thenReturn(Optional.of(reservation("PENDING", LocalDateTime.now().plusMinutes(10))));
+                .thenReturn(Optional.of(reservation("PENDING", LocalDateTime.now(KST).plusMinutes(10))));
         when(reservations.findHeldInventoryIds(RESERVATION_ID)).thenReturn(List.of(3L));
         when(payments.findFirstByReservationIdAndStatusOrderByIdDesc(RESERVATION_ID, Status.READY))
                 .thenAnswer(call -> Optional.of(payment).filter(row -> row.getStatus() == Status.READY));
@@ -177,7 +177,7 @@ class PaymentCommandServiceTest {
     @Test
     void expiredReservationStopsBeforeTossApproval() {
         when(reservations.findOwnedReservationForUpdate(RESERVATION_ID, USER_ID))
-                .thenReturn(Optional.of(reservation("PENDING", LocalDateTime.now().minusMinutes(1))));
+                .thenReturn(Optional.of(reservation("PENDING", LocalDateTime.now(KST).minusMinutes(1))));
 
         assertError(PaymentErrorCode.PAYMENT_RESERVATION_EXPIRED, () -> service.confirmPayment(USER_ID, request));
 
@@ -201,7 +201,7 @@ class PaymentCommandServiceTest {
         LocalDateTime approvedAt = LocalDateTime.of(2026, 12, 2, 10, 30);
         payment.markPaid(request.paymentKey(), approvedAt);
         when(reservations.findOwnedReservationForUpdate(RESERVATION_ID, USER_ID))
-                .thenReturn(Optional.of(reservation("CONFIRMED", LocalDateTime.now().minusMinutes(1))));
+                .thenReturn(Optional.of(reservation("CONFIRMED", LocalDateTime.now(KST).minusMinutes(1))));
 
         var response = service.confirmPayment(USER_ID, request);
 
