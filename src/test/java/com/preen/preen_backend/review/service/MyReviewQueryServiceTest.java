@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 /** 내 예약 리뷰 조회(MyReviewQueryService) 단위 테스트 */
 class MyReviewQueryServiceTest {
 
+    private static final long RESERVATION_ID = 10L;
     private static final String RESERVATION_NO = "R261201-K7M2Q9XWPB4T";
 
     private final ReviewRepository reviews = mock(ReviewRepository.class);
@@ -31,8 +32,8 @@ class MyReviewQueryServiceTest {
     private final MyReviewQueryService service = new MyReviewQueryService(reviews, reviewReservations);
 
     private void givenReservation(long ownerId) {
-        when(reviewReservations.findByReservationNo(RESERVATION_NO)).thenReturn(Optional.of(
-                new ReviewTarget(10L, ownerId, "COMPLETED", LocalDate.of(2026, 12, 3), 7L)));
+        when(reviewReservations.findByReservationId(RESERVATION_ID)).thenReturn(Optional.of(
+                new ReviewTarget(RESERVATION_ID, RESERVATION_NO, ownerId, "COMPLETED", LocalDate.of(2026, 12, 3), 7L)));
     }
 
     @Test
@@ -42,7 +43,7 @@ class MyReviewQueryServiceTest {
         when(reviews.findByReservationId(10L))
                 .thenReturn(Optional.of(Review.create(10L, 7L, 1L, 4, "4uLU6hMCjMI75M1A2tKUQC")));
 
-        ReviewResponse response = service.getMyReview(1L, RESERVATION_NO);
+        ReviewResponse response = service.getMyReview(1L, RESERVATION_ID);
 
         assertEquals(RESERVATION_NO, response.reservationNo());
         assertEquals(7L, response.accommodationId());
@@ -56,7 +57,7 @@ class MyReviewQueryServiceTest {
         givenReservation(1L);
         when(reviews.findByReservationId(10L)).thenReturn(Optional.empty());
 
-        assertNull(service.getMyReview(1L, RESERVATION_NO));
+        assertNull(service.getMyReview(1L, RESERVATION_ID));
     }
 
     @Test
@@ -65,7 +66,7 @@ class MyReviewQueryServiceTest {
         givenReservation(2L);
 
         BusinessException error = assertThrows(BusinessException.class,
-                () -> service.getMyReview(1L, RESERVATION_NO));
+                () -> service.getMyReview(1L, RESERVATION_ID));
 
         assertEquals(ReviewErrorCode.RESERVATION_NOT_FOUND, error.getErrorCode());
         verify(reviews, never()).findByReservationId(any());

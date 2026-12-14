@@ -34,21 +34,21 @@ public class ReviewController {
     private final MyReviewQueryService myReviewQueryService;
 
     /** 이용을 마친 내 예약에 음악 리뷰 작성 (예약당 1개) */
-    @PostMapping("/api/reservations/{reservationNo}/review")
+    @PostMapping("/api/reservations/{reservationId:\\d+}/review")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ReviewResponse> createReview(
             @AuthenticationPrincipal AuthenticatedUser authUser,
-            @PathVariable("reservationNo") String reservationNo,
+            @PathVariable("reservationId") Long reservationId,
             @Valid @RequestBody ReviewCreateRequest request) {
-        return ApiResponse.ok(reviewCommandService.createReview(authUser.userId(), reservationNo, request));
+        return ApiResponse.ok(reviewCommandService.createReview(authUser.userId(), reservationId, request));
     }
 
     /** 내 예약에 남긴 리뷰. 아직 남기지 않았으면 data가 null이다. */
-    @GetMapping("/api/reservations/{reservationNo}/review")
+    @GetMapping("/api/reservations/{reservationId:\\d+}/review")
     public ApiResponse<ReviewResponse> getMyReview(
             @AuthenticationPrincipal AuthenticatedUser authUser,
-            @PathVariable("reservationNo") String reservationNo) {
-        return ApiResponse.ok(myReviewQueryService.getMyReview(authUser.userId(), reservationNo));
+            @PathVariable("reservationId") Long reservationId) {
+        return ApiResponse.ok(myReviewQueryService.getMyReview(authUser.userId(), reservationId));
     }
 
     /**

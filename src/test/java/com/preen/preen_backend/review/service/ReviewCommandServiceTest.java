@@ -27,6 +27,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 /** 음악 리뷰 작성(ReviewCommandService) 단위 테스트 */
 class ReviewCommandServiceTest {
 
+    private static final long RESERVATION_ID = 10L;
     private static final String RESERVATION_NO = "R261201-K7M2Q9XWPB4T";
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 3);
     private static final ReviewCreateRequest REQUEST = new ReviewCreateRequest(5, " 4uLU6hMCjMI75M1A2tKUQC ");
@@ -36,8 +37,8 @@ class ReviewCommandServiceTest {
     private final ReviewCommandService service = new ReviewCommandService(reviews, reviewReservations);
 
     private void givenReservation(long ownerId, String status, LocalDate checkOut) {
-        when(reviewReservations.findByReservationNo(RESERVATION_NO))
-                .thenReturn(Optional.of(new ReviewTarget(10L, ownerId, status, checkOut, 7L)));
+        when(reviewReservations.findByReservationId(RESERVATION_ID))
+                .thenReturn(Optional.of(new ReviewTarget(RESERVATION_ID, RESERVATION_NO, ownerId, status, checkOut, 7L)));
     }
 
     @Test
@@ -45,7 +46,7 @@ class ReviewCommandServiceTest {
     void createReviewForCompletedReservation() {
         givenReservation(1L, "COMPLETED", TODAY.minusDays(3));
 
-        ReviewResponse response = service.createReview(1L, RESERVATION_NO, REQUEST);
+        ReviewResponse response = service.createReview(1L, RESERVATION_ID, REQUEST);
 
         ArgumentCaptor<Review> saved = ArgumentCaptor.forClass(Review.class);
         verify(reviews).saveAndFlush(saved.capture());
@@ -66,7 +67,7 @@ class ReviewCommandServiceTest {
         givenReservation(1L, "CONFIRMED", TODAY);
 
         BusinessException error = assertThrows(BusinessException.class,
-                () -> service.createReview(1L, RESERVATION_NO, REQUEST));
+                () -> service.createReview(1L, RESERVATION_ID, REQUEST));
 
         assertEquals(ReviewErrorCode.REVIEW_NOT_ALLOWED, error.getErrorCode());
         verify(reviews, never()).saveAndFlush(any());
@@ -78,7 +79,7 @@ class ReviewCommandServiceTest {
         givenReservation(1L, "CONFIRMED", TODAY.plusDays(1));
 
         BusinessException error = assertThrows(BusinessException.class,
-                () -> service.createReview(1L, RESERVATION_NO, REQUEST));
+                () -> service.createReview(1L, RESERVATION_ID, REQUEST));
 
         assertEquals(ReviewErrorCode.REVIEW_NOT_ALLOWED, error.getErrorCode());
         verify(reviews, never()).saveAndFlush(any());
@@ -90,7 +91,7 @@ class ReviewCommandServiceTest {
         givenReservation(1L, "CANCELLED", TODAY.minusDays(1));
 
         BusinessException error = assertThrows(BusinessException.class,
-                () -> service.createReview(1L, RESERVATION_NO, REQUEST));
+                () -> service.createReview(1L, RESERVATION_ID, REQUEST));
 
         assertEquals(ReviewErrorCode.REVIEW_NOT_ALLOWED, error.getErrorCode());
     }
@@ -101,19 +102,19 @@ class ReviewCommandServiceTest {
         givenReservation(2L, "COMPLETED", TODAY.minusDays(1));
 
         BusinessException error = assertThrows(BusinessException.class,
-                () -> service.createReview(1L, RESERVATION_NO, REQUEST));
+                () -> service.createReview(1L, RESERVATION_ID, REQUEST));
 
         assertEquals(ReviewErrorCode.RESERVATION_NOT_FOUND, error.getErrorCode());
         verify(reviews, never()).saveAndFlush(any());
     }
 
     @Test
-    @DisplayName("없는 예약번호면 RESERVATION_NOT_FOUND")
+    @DisplayName("없는 예약 ID면 RESERVATION_NOT_FOUND")
     void rejectUnknownReservation() {
-        when(reviewReservations.findByReservationNo(RESERVATION_NO)).thenReturn(Optional.empty());
+        when(reviewReservations.findByReservationId(RESERVATION_ID)).thenReturn(Optional.empty());
 
         BusinessException error = assertThrows(BusinessException.class,
-                () -> service.createReview(1L, RESERVATION_NO, REQUEST));
+                () -> service.createReview(1L, RESERVATION_ID, REQUEST));
 
         assertEquals(ReviewErrorCode.RESERVATION_NOT_FOUND, error.getErrorCode());
     }
@@ -125,7 +126,7 @@ class ReviewCommandServiceTest {
         when(reviews.existsByReservationId(10L)).thenReturn(true);
 
         BusinessException error = assertThrows(BusinessException.class,
-                () -> service.createReview(1L, RESERVATION_NO, REQUEST));
+                () -> service.createReview(1L, RESERVATION_ID, REQUEST));
 
         assertEquals(ReviewErrorCode.REVIEW_ALREADY_EXISTS, error.getErrorCode());
         verify(reviews, never()).saveAndFlush(any());
@@ -139,7 +140,7 @@ class ReviewCommandServiceTest {
                 .thenThrow(new DataIntegrityViolationException("uk_reviews_reservation"));
 
         BusinessException error = assertThrows(BusinessException.class,
-                () -> service.createReview(1L, RESERVATION_NO, REQUEST));
+                () -> service.createReview(1L, RESERVATION_ID, REQUEST));
 
         assertEquals(ReviewErrorCode.REVIEW_ALREADY_EXISTS, error.getErrorCode());
     }
