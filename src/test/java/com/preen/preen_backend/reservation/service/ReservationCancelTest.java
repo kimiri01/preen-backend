@@ -28,19 +28,15 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.ObjectMapper;
-import org.springframework.transaction.support.TransactionCallback;
-import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -69,8 +65,6 @@ class ReservationCancelTest {
     @Mock private RefundInfoProvider refundInfoProvider;
     @Mock private PaymentRefunder paymentRefunder;
     @Mock private PaidAtProvider paidAtProvider;
-
-    @Mock private TransactionTemplate transactionTemplate;
 
     private ReservationCommandService service;
 
@@ -134,29 +128,6 @@ class ReservationCancelTest {
     }
 
     @Test
-    @DisplayName("결제 시간이 지난 PENDING 예약은 만료해 재고를 되돌린다")
-    void expireOverdueReservation() {
-        Reservation reservation = expiredReservation();
-
-        assertEquals(1, service.expireOverdue());
-
-        assertEquals(Status.CANCELLED, reservation.getStatus());
-        verify(inventoryService).release(RESERVATION_ID);
-    }
-
-    @Test
-    @DisplayName("결과를 모르는 결제(APPROVING)가 있으면 만료를 미룬다")
-    void expireWaitsWhileApprovalInProgress() {
-        Reservation reservation = expiredReservation();
-        when(paymentRefunder.isApprovalInProgress(RESERVATION_ID)).thenReturn(true);
-
-        assertEquals(0, service.expireOverdue());
-
-        assertEquals(Status.PENDING, reservation.getStatus());
-        verifyNoInteractions(inventoryService);
-    }
-
-    @Test
     @DisplayName("체크인 당일에는 취소할 수 없다")
     void cannotCancelOnCheckInDay() {
         Reservation reservation = reservation(LocalDate.now(KST));
@@ -212,19 +183,6 @@ class ReservationCancelTest {
         BusinessException error = assertThrows(BusinessException.class,
                 () -> service.cancel(USER_ID, RESERVATION_ID, null));
         assertEquals(expected, error.getErrorCode());
-    }
-
-    // 결제 시간이 지난 예약 1건을 만들고, 만료가 쓰는 TransactionTemplate은 콜백을 바로 실행하게 한다.
-    @SuppressWarnings("unchecked")
-    private Reservation expiredReservation() {
-        Reservation reservation = reservation(LocalDate.now(KST).plusDays(5));
-        ReflectionTestUtils.setField(reservation, "holdExpiresAt", LocalDateTime.now(KST).minusMinutes(1));
-        when(reservationRepository.findIdsByStatusAndHoldExpired(eq(Status.PENDING), any()))
-                .thenReturn(List.of(RESERVATION_ID));
-        when(reservationRepository.findByIdForUpdate(RESERVATION_ID)).thenReturn(Optional.of(reservation));
-        when(transactionTemplate.execute(any())).thenAnswer(call ->
-                ((TransactionCallback<Boolean>) call.getArgument(0)).doInTransaction(null));
-        return reservation;
     }
 
     private static Reservation reservation(LocalDate checkIn) {

@@ -142,6 +142,13 @@ public class ReservationCommandService {
             throw new BusinessException(ReservationErrorCode.NOT_CANCELLABLE);
         }
 
+        // 결과를 모르는 결제가 있으면 대사 스케줄러가 정리할 때까지 취소하지 않는다.
+        boolean approvalInProgress = reservation.isStatus(Status.PENDING)
+                && paymentRefunder.isApprovalInProgress(reservationId);
+        if (approvalInProgress) {
+            throw new BusinessException(ReservationErrorCode.PAYMENT_IN_PROGRESS);
+        }
+
         Status previous = reservation.getStatus();
         boolean hasReason = request != null && request.reason() != null && !request.reason().isBlank();
         String reason = hasReason ? request.reason().trim() : "사용자 취소";
