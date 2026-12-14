@@ -1,6 +1,8 @@
 package com.preen.preen_backend.review.service;
 
 import com.preen.preen_backend.accommodation.service.AccommodationCardQueryService;
+import com.preen.preen_backend.auth.service.UserProfileQueryService;
+import com.preen.preen_backend.auth.service.UserProfileQueryService.UserDisplayInfo;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.exception.CommonErrorCode;
 import com.preen.preen_backend.common.response.PageResponse;
@@ -13,8 +15,6 @@ import com.preen.preen_backend.review.exception.ReviewErrorCode;
 import com.preen.preen_backend.review.repository.RatingSummary;
 import com.preen.preen_backend.review.repository.ReviewRepository;
 import com.preen.preen_backend.review.repository.ReviewReservationRepository;
-import com.preen.preen_backend.review.repository.ReviewerRepository;
-import com.preen.preen_backend.review.repository.ReviewerRepository.Reviewer;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +39,7 @@ public class ReviewQueryService {
     private static final String UNKNOWN_NAME = "회원";
 
     private final ReviewRepository reviews;
-    private final ReviewerRepository reviewers;
+    private final UserProfileQueryService userProfileQueryService;
     private final ReviewReservationRepository reviewReservations;
     private final AccommodationCardQueryService accommodationCardQueryService;
 
@@ -66,7 +66,7 @@ public class ReviewQueryService {
                         accommodationId, ReviewStatus.VISIBLE, rating, pageable);
 
         List<Long> userIds = found.getContent().stream().map(Review::getUserId).distinct().toList();
-        Map<Long, Reviewer> reviewerById = reviewers.findByUserIds(userIds);
+        Map<Long, UserDisplayInfo> reviewerById = userProfileQueryService.findDisplayInfos(userIds);
         List<Long> reservationIds = found.getContent().stream().map(Review::getReservationId).toList();
         Map<Long, LocalDate> checkOutByReservationId = reviewReservations.findCheckOutsByIds(reservationIds);
 
@@ -102,7 +102,7 @@ public class ReviewQueryService {
         return summary.reviewCount();
     }
 
-    private static String displayName(Reviewer reviewer) {
+    private static String displayName(UserDisplayInfo reviewer) {
         if (reviewer == null || reviewer.withdrawn()) {
             return WITHDRAWN_NAME;
         }

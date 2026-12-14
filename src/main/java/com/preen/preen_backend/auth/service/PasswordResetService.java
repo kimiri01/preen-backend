@@ -85,6 +85,7 @@ public class PasswordResetService {
             throw new BusinessException(AuthErrorCode.PASSWORD_INVALID);
         }
         accountCredentials.changePassword(passwordEncoder.encode(newPassword), now);
+        accountCredentials.clearLoginFailures();
         resetToken.markUsed(now);
 
         try {

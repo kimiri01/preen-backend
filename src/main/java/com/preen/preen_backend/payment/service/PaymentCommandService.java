@@ -8,6 +8,7 @@ import com.preen.preen_backend.payment.dto.PaymentDtos.PrepareResponse;
 import com.preen.preen_backend.payment.dto.PaymentDtos.ConfirmResponse;
 import com.preen.preen_backend.payment.entity.Payment;
 import com.preen.preen_backend.payment.entity.Payment.Status;
+import com.preen.preen_backend.payment.entity.PaymentLog.EventType;
 import com.preen.preen_backend.payment.exception.PaymentErrorCode;
 import com.preen.preen_backend.payment.repository.PaymentRepository;
 import com.preen.preen_backend.payment.repository.PaymentReservationRepository;
@@ -31,6 +32,7 @@ public class PaymentCommandService {
     private final PaymentReservationRepository reservations;
     private final PaymentRepository payments;
     private final TossPaymentClient tossPaymentClient;
+    private final PaymentLogCommandService paymentLogs;
 
     @Transactional
     public PrepareResponse preparePayment(long userId, long reservationId) {
@@ -107,16 +109,20 @@ public class PaymentCommandService {
         }
 
         try {
-            return attemptedKey == null
+            Approval approval = attemptedKey == null
                     ? tossPaymentClient.confirm(request)
                     : tossPaymentClient.lookupCompletedPayment(request);
+            paymentLogs.record(payment.getId(), EventType.CONFIRM_DONE, null);
+            return approval;
         } catch (BusinessException error) {
             if (error.getErrorCode() == PaymentErrorCode.PAYMENT_TOSS_REJECTED) {
                 payment.markFailed();
+                paymentLogs.record(payment.getId(), EventType.CONFIRM_REJECTED, error.getErrorCode().name());
                 throw new ApprovalOutcomeException(PaymentErrorCode.PAYMENT_TOSS_REJECTED);
             }
             if (error.getErrorCode() == PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE) {
                 payment.rememberApprovalAttempt(request.paymentKey());
+                paymentLogs.record(payment.getId(), EventType.CONFIRM_UNKNOWN, error.getErrorCode().name());
                 throw new ApprovalOutcomeException(PaymentErrorCode.PAYMENT_TOSS_RESULT_UNAVAILABLE);
             }
             throw error;

@@ -39,9 +39,10 @@ import com.preen.preen_backend.accommodation.repository.RoomPriceRepository;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.common.storage.StorageClient;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.*;
+import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.AmenityResponse;
 import lombok.RequiredArgsConstructor;
 
-/** 카테고리·지역·숙소 "조회" 전용 서비스 */
+/** 카테고리·지역·편의시설과 공개 숙소 검색 "조회" 전용 서비스 */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)

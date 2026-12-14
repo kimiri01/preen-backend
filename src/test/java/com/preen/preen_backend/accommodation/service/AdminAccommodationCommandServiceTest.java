@@ -31,10 +31,10 @@ import com.preen.preen_backend.accommodation.repository.AccommodationStatusHisto
 import com.preen.preen_backend.common.exception.BusinessException;
 
 /**
- * 관리자 숙소 검수·정지(AdminAccommodationService) 단위 테스트.
+ * 관리자 숙소 검수·정지(AdminAccommodationCommandService) 단위 테스트.
  * 상태를 바꿀 때마다 처리한 관리자, 바뀌기 전·후 상태, 사유가 이력에 남는지 확인합니다.
  */
-class AdminAccommodationServiceTest {
+class AdminAccommodationCommandServiceTest {
 
 	private static final Long ADMIN_USER_ID = 1L;
 	private static final Long ACCOMMODATION_ID = 10L;
@@ -42,7 +42,7 @@ class AdminAccommodationServiceTest {
 	@Mock private AccommodationRepository accommodationRepository;
 	@Mock private AccommodationStatusHistoryRepository statusHistoryRepository;
 
-	@InjectMocks private AdminAccommodationService service;
+	@InjectMocks private AdminAccommodationCommandService service;
 
 	@BeforeEach
 	void setUp() {

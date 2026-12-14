@@ -16,6 +16,7 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
+import com.preen.preen_backend.common.storage.StorageClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,6 @@ import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundPolicyResponse
 import com.preen.preen_backend.accommodation.dto.RefundDtos.RefundRule;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.common.exception.BusinessException;
-import com.preen.preen_backend.common.storage.StorageClient;
 import com.preen.preen_backend.accommodation.repository.AccommodationImageRepository;
 import com.preen.preen_backend.accommodation.repository.AccommodationRepository;
 import com.preen.preen_backend.accommodation.repository.AmenityRepository;
@@ -57,7 +57,7 @@ class AccommodationDetailQueryServiceTest {
 	private final AccommodationImageRepository accommodationImageRepository = mock(AccommodationImageRepository.class);
 	private final AmenityRepository amenityRepository = mock(AmenityRepository.class);
 	// 환불정책 조회. 따로 정하지 않으면 Optional.empty()(정책 없음)를 돌려줍니다.
-	private final AccommodationQueryService accommodationQueryService = mock(AccommodationQueryService.class);
+	private final RefundPolicyQueryService refundPolicyQueryService = mock(RefundPolicyQueryService.class);
 
 	// 사진 key → URL 변환. 받은 값을 그대로 돌려준다.
 	private final StorageClient storageClient = mock(StorageClient.class);
@@ -67,9 +67,10 @@ class AccommodationDetailQueryServiceTest {
 	@BeforeEach
 	void setUp() {
 		when(storageClient.urlFor(any())).thenAnswer(invocation -> invocation.getArgument(0));
-		service = new AccommodationDetailQueryService(accommodationRepository, categoryRepository,
-				regionRepository, accommodationImageRepository, amenityRepository, accommodationQueryService,
-				storageClient);
+
+        service = new AccommodationDetailQueryService(accommodationRepository, categoryRepository,
+				regionRepository, accommodationImageRepository, amenityRepository,
+				storageClient, refundPolicyQueryService);
 	}
 
 	@Test
@@ -113,13 +114,13 @@ class AccommodationDetailQueryServiceTest {
 				.thenReturn(Optional.of(accommodation(ListingStatus.LISTED)));
 		RefundPolicyResponse policy = new RefundPolicyResponse(5L, "v1", "환불 안내",
 				List.of(new RefundRule(7, BigDecimal.ONE)));
-		when(accommodationQueryService.getActiveRefundPolicy(ACCOMMODATION_ID)).thenReturn(Optional.of(policy));
+		when(refundPolicyQueryService.getActiveRefundPolicy(ACCOMMODATION_ID)).thenReturn(Optional.of(policy));
 
 		// when & then: 예약 생성과 같은 정책이 그대로 담긴다
 		assertEquals(policy, service.getDetail(ACCOMMODATION_ID).refundPolicy());
 
 		// given: 환불정책이 없다
-		when(accommodationQueryService.getActiveRefundPolicy(ACCOMMODATION_ID)).thenReturn(Optional.empty());
+		when(refundPolicyQueryService.getActiveRefundPolicy(ACCOMMODATION_ID)).thenReturn(Optional.empty());
 
 		// when & then: null로 돌려준다 (프론트가 "등록된 환불정책이 없습니다"로 표시)
 		assertNull(service.getDetail(ACCOMMODATION_ID).refundPolicy());

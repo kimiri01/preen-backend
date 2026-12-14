@@ -67,6 +67,11 @@ public class Payment extends BaseCreatedEntity {
         this.status = Status.PAID;
     }
 
+    // 토스 결제 취소가 끝난 뒤 호출합니다. 부분 환불도 REFUNDED로 두고, 금액은 refunds에 남깁니다.
+    public void markRefunded() {
+        this.status = Status.REFUNDED;
+    }
+
     public static Payment prepareTossPayment(long reservationId, String orderId, BigDecimal amount) {
         Payment payment = new Payment();
         payment.reservationId = reservationId;

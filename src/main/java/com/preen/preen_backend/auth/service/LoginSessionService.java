@@ -12,10 +12,9 @@ import com.preen.preen_backend.auth.repository.UserRepository;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.security.AccessTokenIssuer;
 import com.preen.preen_backend.common.security.AuthenticatedUser;
-import java.security.SecureRandom;
+import com.preen.preen_backend.common.util.TokenUtil;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +29,6 @@ public class LoginSessionService {
     private static final Pattern REFRESH_TOKEN = Pattern.compile(
             "([1-9][0-9]{0,18})\\.([a-f0-9-]{36})\\.(?:(s|p)\\.)?[A-Za-z0-9_-]{43}");
     private static final int MAX_REFRESH_LENGTH = 102;
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final LoginAccountService accounts;
     private final RedisLoginSessionRepository sessions;
@@ -111,11 +109,8 @@ public class LoginSessionService {
     }
 
     private static String newRefreshToken(long userId, String sessionId, boolean rememberMe) {
-        byte[] secret = new byte[32];
-        RANDOM.nextBytes(secret);
         String cookieType = rememberMe ? "p" : "s";
-        return userId + "." + sessionId + "." + cookieType + "."
-                + Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
+        return userId + "." + sessionId + "." + cookieType + "." + TokenUtil.randomToken();
     }
 
     private String refreshHash(String token) {
