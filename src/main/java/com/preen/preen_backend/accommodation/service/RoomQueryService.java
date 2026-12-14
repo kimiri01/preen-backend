@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-
+import com.preen.preen_backend.common.storage.StorageClient;
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.entity.Accommodation;
 import com.preen.preen_backend.accommodation.entity.AccommodationImage;
@@ -31,6 +31,8 @@ public class RoomQueryService {
 	private final AccommodationRepository accommodationRepository;
 	private final AccommodationImageRepository accommodationImageRepository;
 	private final RoomImageRepository roomImageRepository;
+    /** DB의 사진 key를 화면용 URL로 바꾼다 (S3면 Presigned URL). */
+    private final StorageClient storageClient;
 
 	/** 객실 하나의 정보. 객실이 없으면 ROOM_NOT_FOUND, 숙소가 없으면 ACCOMMODATION_NOT_FOUND. */
 	public RoomInfo getRoomInfo(Long roomId) {
@@ -67,7 +69,7 @@ public class RoomQueryService {
 		}
 		return accommodationImageRepository.findAllByAccommodationIdInOrderBySortOrderAsc(accommodationIds)
 				.stream()
-				.collect(Collectors.toMap(AccommodationImage::getAccommodationId, AccommodationImage::getImageUrl,(first,next)->first));
+				.collect(Collectors.toMap(AccommodationImage::getAccommodationId, image -> storageClient.urlFor(image.getImageUrl()),(first,next)->first));
 	}
 
 	/** 공개(LISTED) 숙소의 판매 중(ACTIVE) 객실을 id 순으로 돌려준다. 없거나 공개되지 않은 숙소면 ACCOMMODATION_NOT_FOUND(상세 조회와 같은 404). */
@@ -87,7 +89,7 @@ public class RoomQueryService {
 			return Map.of();
 		}
 		return roomImageRepository.findByRoomIdInOrderBySortOrderAsc(roomIds).stream()
-				.collect(Collectors.toMap(RoomImage::getRoomId, RoomImage::getImageUrl, (first, next) -> first));
+				.collect(Collectors.toMap(RoomImage::getRoomId, image -> storageClient.urlFor(image.getImageUrl()), (first, next) -> first));
 	}
 
 	/** 판매 중(ACTIVE)인 모든 객실. 재고 자동 생성 스케줄러가 쓴다. */

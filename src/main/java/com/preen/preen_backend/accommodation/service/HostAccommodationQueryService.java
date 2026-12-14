@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-
+import com.preen.preen_backend.common.storage.StorageClient;
 import com.preen.preen_backend.accommodation.dto.AccommodationSummaryResponse;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.AmenityResponse;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.HostAccommodationDetail;
@@ -59,6 +59,8 @@ public class HostAccommodationQueryService {
 	private final AccommodationQueryService accommodationQueryService;
 	private final RefundPolicyQueryService refundPolicyQueryService;
 	private final HostService hostService;
+    /** DB의 사진 key를 화면용 URL로 바꾼다 (S3면 Presigned URL). */
+    private final StorageClient storageClient;
 
 	/** 로그인한 호스트의 내 숙소 목록. DRAFT·LISTED·HIDDEN 모두. */
 	public List<HostAccommodationSummary> getMine(Long userId) {
@@ -121,7 +123,7 @@ public class HostAccommodationQueryService {
 		Long id = accommodation.getId();
 		List<String> imageUrls = accommodationImageRepository.findByAccommodationIdOrderBySortOrderAsc(id)
 				.stream()
-				.map(AccommodationImage::getImageUrl)
+				.map(image -> storageClient.urlFor(image.getImageUrl()))
 				.toList();
 
 		List<Long> amenityIds = accommodationAmenityRepository.findByAccommodationId(id)
@@ -174,7 +176,8 @@ public class HostAccommodationQueryService {
 
 	/** 객실을 호스트 화면용 응답으로 바꾼다. */
 	public RoomResponse toRoomResponse(Room room, List<String> imageUrls) {
+        List<String> urls = imageUrls.stream().map(storageClient::urlFor).toList();
 		return new RoomResponse(room.getId(), room.getName(), room.getCapacity(), room.getMaxCapacity(),
-				room.getExtraPersonFee(), room.getNightlyPrice(), room.getStatus(), imageUrls);
+				room.getExtraPersonFee(), room.getNightlyPrice(), room.getStatus(), urls);
 	}
 }

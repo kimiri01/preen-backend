@@ -16,6 +16,7 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
+import com.preen.preen_backend.common.storage.StorageClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,9 +67,10 @@ class AccommodationDetailQueryServiceTest {
 	@BeforeEach
 	void setUp() {
 		when(storageClient.urlFor(any())).thenAnswer(invocation -> invocation.getArgument(0));
-		service = new AccommodationDetailQueryService(accommodationRepository, categoryRepository,
-				regionRepository, accommodationImageRepository, amenityRepository, accommodationQueryService,
-				storageClient);
+
+        service = new AccommodationDetailQueryService(accommodationRepository, categoryRepository,
+				regionRepository, accommodationImageRepository, amenityRepository,
+				storageClient, refundPolicyQueryService);
 	}
 
 	@Test

@@ -8,7 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
+import com.preen.preen_backend.common.storage.StorageClient;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -48,14 +48,15 @@ class RoomQueryServiceTest {
 	@Mock private AccommodationRepository accommodationRepository;
 	@Mock private AccommodationImageRepository accommodationImageRepository;
 	@Mock private RoomImageRepository roomImageRepository;
-
+    // 사진 key → URL 변환. 테스트에서는 받은 값을 그대로 돌려준다.
+    @Mock private StorageClient storageClient;
 	@InjectMocks private RoomQueryService service;
 
 	@BeforeEach
-	void setUp() {
-		MockitoAnnotations.openMocks(this);
-	}
-
+    void setUp(){
+        MockitoAnnotations.openMocks(this);
+        when(storageClient.urlFor(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
 	// ===== 다른 feature용: 예약 생성·상세에서 객실 하나를 조회 =====
 
 	@Test

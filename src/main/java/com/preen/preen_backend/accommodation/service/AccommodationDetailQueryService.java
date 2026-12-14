@@ -35,7 +35,6 @@ public class AccommodationDetailQueryService {
 	private final RegionRepository regionRepository;
 	private final AccommodationImageRepository accommodationImageRepository;
 	private final AmenityRepository amenityRepository;
-	private final AccommodationQueryService accommodationQueryService;
 	private final StorageClient storageClient;
 	private final RefundPolicyQueryService refundPolicyQueryService;
 
