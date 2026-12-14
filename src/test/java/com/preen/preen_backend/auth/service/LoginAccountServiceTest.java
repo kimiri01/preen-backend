@@ -16,7 +16,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
-
+import com.preen.preen_backend.auth.event.SecurityNoticeEvent;
+import com.preen.preen_backend.auth.exception.LoginRejectedException;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -43,6 +44,12 @@ class LoginAccountServiceTest {
     private final PasswordEncoder passwordEncoder =
             mock(PasswordEncoder.class);
 
+    private final PasswordlessX1280Service x1280 =
+            mock(PasswordlessX1280Service.class);
+
+    private final CredentialChangeService credentialChanges =
+            mock(CredentialChangeService.class);
+
     private final UserPersonalInfo info =
             mock(UserPersonalInfo.class);
 
@@ -64,7 +71,9 @@ class LoginAccountServiceTest {
                 users,
                 credentials,
                 passwordEncoder,
-                clock
+                clock,
+                x1280,
+                credentialChanges
         );
 
         user = User.guest();
@@ -194,5 +203,50 @@ class LoginAccountServiceTest {
                 exception.getErrorCode());
 
         verifyNoInteractions(passwordEncoder);
+    }
+
+
+    // 일반 회원(NONE)은 X1280에 묻지 않고 로그인합니다.
+    @Test
+    void doesNotCallX1280ForNormalUser() {
+        assertSame(user, service.authenticate(EMAIL, PASSWORD));
+
+        verify(x1280, never()).isRegistered(anyLong());
+    }
+
+    // QR 스캔 후 완료 처리가 빠진 회원은 비밀번호를 난수화하고 로그인을 거절합니다.
+    @Test
+    void rejectsPendingUserRegisteredInX1280() {
+        accountCredentials.startPasswordless();
+        when(x1280.isRegistered(USER_ID)).thenReturn(true);
+
+        LoginRejectedException error = assertThrows(LoginRejectedException.class,
+                () -> service.authenticate(EMAIL, PASSWORD));
+
+        assertEquals(AuthErrorCode.PASSWORDLESS_IN_USE, error.getErrorCode());
+        verify(credentialChanges).changeToRandom(USER_ID, SecurityNoticeEvent.Kind.PASSWORDLESS_REGISTERED);
+    }
+
+    // QR만 받고 스캔하지 않은 회원은 로그인하고 NONE으로 되돌립니다.
+    @Test
+    void authenticatesPendingUserNotRegisteredInX1280() {
+        accountCredentials.startPasswordless();
+        when(x1280.isRegistered(USER_ID)).thenReturn(false);
+
+        assertSame(user, service.authenticate(EMAIL, PASSWORD));
+
+        assertFalse(accountCredentials.isPasswordlessPending());
+        verify(credentialChanges, never()).changeToRandom(anyLong(), any());
+    }
+
+    // 비밀번호가 틀리면 X1280에 묻지 않습니다.
+    @Test
+    void doesNotCallX1280WhenPasswordIsWrong() {
+        accountCredentials.startPasswordless();
+        when(passwordEncoder.matches(PASSWORD, PASSWORD_HASH)).thenReturn(false);
+
+        assertThrows(LoginRejectedException.class, () -> service.authenticate(EMAIL, PASSWORD));
+
+        verify(x1280, never()).isRegistered(anyLong());
     }
 }

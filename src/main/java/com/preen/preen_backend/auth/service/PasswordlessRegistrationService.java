@@ -34,10 +34,7 @@ public class PasswordlessRegistrationService {
 
     // 회원마다 1분에 할 수 있는 등록·해지 시작 요청 수 (비밀번호 추측·푸시 남용 방지)
     private static final int START_REQUESTS_PER_MINUTE = 5;
-    // QR 유효 시간을 받지 못했을 때와 해지 승인 유효 시간을 받지 못했을 때 쓰는 값(초)
-    private static final int DEFAULT_QR_SECONDS = 180;
     private static final int DEFAULT_TERM_SECONDS = 60;
-    private static final Duration REGISTERING_MARGIN = Duration.ofMinutes(5);
     private static final Duration TTL_MARGIN = Duration.ofSeconds(30);
     // 앱에서 승인한 뒤 새 비밀번호를 입력할 수 있는 시간
     private static final Duration APPROVED_WITHDRAWAL_TTL = Duration.ofMinutes(5);
@@ -49,9 +46,13 @@ public class PasswordlessRegistrationService {
     private final RateLimiter rateLimiter;
 
     // 로그인한 회원이 패스워드리스에 등록되어 있는지 확인합니다. QR 등록 완료 확인(폴링)에도 씁니다.
+    //등록은 됐는데 PENDING이면 완료 처리가 빠진 것이므로 needsCompletion을 true로 줍니다.
     public PasswordlessStatusResponse getStatus(AuthenticatedUser principal) {
         User user = activeUser(principal);
-        return new PasswordlessStatusResponse(x1280.isRegistered(user.getId()));
+        boolean registered = x1280.isRegistered(user.getId());
+        boolean needsCompletion = registered &&
+                credentialChanges.isPasswordlessPending(user.getId());
+        return new PasswordlessStatusResponse(registered, needsCompletion);
     }
 
     // 현재 비밀번호로 본인을 다시 확인한 뒤 앱으로 스캔할 QR 정보를 돌려줍니다.
@@ -65,14 +66,8 @@ public class PasswordlessRegistrationService {
             throw new BusinessException(AuthErrorCode.PASSWORDLESS_ALREADY_REGISTERED);
         }
 
-        PasswordlessRegisterResponse response = x1280.register(user.getId());
-        int qrSeconds = response.terms() == null || response.terms() <= 0 ? DEFAULT_QR_SECONDS : response.terms();
-        try {
-            withdrawals.markRegistering(user.getId(), Duration.ofSeconds(qrSeconds).plus(REGISTERING_MARGIN));
-        } catch (DataAccessException exception) {
-            throw new BusinessException(AuthErrorCode.SESSION_LOOKUP_UNAVAILABLE);
-        }
-        return response;
+        credentialChanges.startPasswordless(user.getId());
+        return  x1280.register(user.getId());
     }
 
     // QR 스캔이 확인되면 비밀번호를 랜덤값으로 바꾸고 모든 세션을 끊습니다.
@@ -82,11 +77,11 @@ public class PasswordlessRegistrationService {
         if (!x1280.isRegistered(user.getId())) {
             throw new BusinessException(AuthErrorCode.PASSWORDLESS_NOT_REGISTERED);
         }
-        // 비밀번호 확인(register) 없이 완료만 부르는 경우를 막습니다.
-        if (!consumeRegistering(user.getId())) {
+       //X1280등록은 현재 비밀번호를 확인한 register의 QR로만 되므로, 여기서는 이미 완료했는지만 확인합니다.
+        boolean changed = credentialChanges.changeToRandom(user.getId(), SecurityNoticeEvent.Kind.PASSWORDLESS_REGISTERED);
+        if(!changed){
             throw new BusinessException(AuthErrorCode.PASSWORDLESS_REQUEST_FAILED);
         }
-        credentialChanges.changeToRandom(user.getId(), SecurityNoticeEvent.Kind.PASSWORDLESS_REGISTERED);
     }
 
     // 해지 전 본인 재확인: 회원의 앱으로 승인 요청을 보냅니다.
@@ -160,14 +155,6 @@ public class PasswordlessRegistrationService {
     private boolean deleteWithdrawal(String token) {
         try {
             return withdrawals.delete(token);
-        } catch (DataAccessException exception) {
-            throw new BusinessException(AuthErrorCode.SESSION_LOOKUP_UNAVAILABLE);
-        }
-    }
-
-    private boolean consumeRegistering(long userId) {
-        try {
-            return withdrawals.consumeRegistering(userId);
         } catch (DataAccessException exception) {
             throw new BusinessException(AuthErrorCode.SESSION_LOOKUP_UNAVAILABLE);
         }

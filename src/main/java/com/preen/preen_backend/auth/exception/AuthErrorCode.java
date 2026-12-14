@@ -30,7 +30,8 @@ public enum AuthErrorCode implements ErrorCode {
     PASSWORDLESS_NOT_REGISTERED(HttpStatus.BAD_REQUEST, "Passwordless 로그인에 등록되지 않은 계정이에요."),
     // 가입 여부가 드러나지 않도록, 없는 이메일과 미등록 계정에 같은 오류를 씁니다.
     PASSWORDLESS_LOGIN_UNAVAILABLE(HttpStatus.BAD_REQUEST, "Passwordless 로그인을 사용할 수 없어요. 이메일과 Passwordless 등록 여부를 확인해 주세요."),
-    PASSWORDLESS_LOGIN_INVALID(HttpStatus.BAD_REQUEST, "Passwordless 로그인 요청이 만료되었거나 올바르지 않아요. 다시 시도해 주세요.");
+    PASSWORDLESS_LOGIN_INVALID(HttpStatus.BAD_REQUEST, "Passwordless 로그인 요청이 만료되었거나 올바르지 않아요. 다시 시도해 주세요."),
+    PASSWORDLESS_IN_USE(HttpStatus.FORBIDDEN, "Passwordless 로그인을 사용하는 계정이에요. Passwordless 로그인으로 로그인해 주세요.");
 
     private final HttpStatus status;
     private final String message;

@@ -11,7 +11,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
+import com.preen.preen_backend.auth.dto.PasswordlessStatusResponse;
 import com.preen.preen_backend.auth.dto.PasswordlessLoginStatus;
 import com.preen.preen_backend.auth.dto.PasswordlessRegisterResponse;
 import com.preen.preen_backend.auth.dto.PasswordlessWithdrawalRequest;
@@ -68,7 +68,7 @@ class PasswordlessRegistrationServiceTest {
         when(x1280.register(USER_ID)).thenReturn(qr);
 
         assertSame(qr, service.register(principal, PASSWORD));
-        verify(withdrawals).markRegistering(USER_ID, Duration.ofSeconds(180).plusMinutes(5));
+        verify(credentialChanges).startPasswordless(USER_ID);
     }
 
     @Test
@@ -104,7 +104,7 @@ class PasswordlessRegistrationServiceTest {
     @DisplayName("등록이 확인되고 진행 표시가 있으면 비밀번호를 랜덤값으로 바꾼다")
     void completeRegistration() {
         when(x1280.isRegistered(USER_ID)).thenReturn(true);
-        when(withdrawals.consumeRegistering(USER_ID)).thenReturn(true);
+        when(credentialChanges.changeToRandom(USER_ID, SecurityNoticeEvent.Kind.PASSWORDLESS_REGISTERED)).thenReturn(true);
 
         service.completeRegistration(principal);
 
@@ -112,13 +112,34 @@ class PasswordlessRegistrationServiceTest {
     }
 
     @Test
-    @DisplayName("비밀번호 확인(등록 진행 표시) 없이 완료만 부르면 거절한다")
-    void completeWithoutRegistering() {
+    @DisplayName("이미 완료 처리한 회원이 다시 완료를 부르면 거절한다")
+    void completeTwice() {
         when(x1280.isRegistered(USER_ID)).thenReturn(true);
-        when(withdrawals.consumeRegistering(USER_ID)).thenReturn(false);
+        when(credentialChanges.changeToRandom(USER_ID, SecurityNoticeEvent.Kind.PASSWORDLESS_REGISTERED)).thenReturn(false);
 
-        assertThrows(BusinessException.class, () -> service.completeRegistration(principal));
-        verify(credentialChanges, never()).changeToRandom(anyLong(), any());
+        BusinessException error = assertThrows(BusinessException.class, () -> service.completeRegistration(principal));
+        assertEquals(AuthErrorCode.PASSWORDLESS_REQUEST_FAILED, error.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("완료 처리까지 마친 회원은 완료 처리가 필요하지 않다")
+    void statusCompleted() {
+        when(x1280.isRegistered(USER_ID)).thenReturn(true);
+        when(credentialChanges.isPasswordlessPending(USER_ID)).thenReturn(false);
+
+        assertEquals(false, service.getStatus(principal).needsCompletion());
+    }
+
+    @Test
+    @DisplayName("QR만 받고 스캔하지 않았으면 PENDING이어도 완료 처리가 필요하지 않다")
+    void statusNotScanned() {
+        when(x1280.isRegistered(USER_ID)).thenReturn(false);
+
+        PasswordlessStatusResponse status = service.getStatus(principal);
+
+        assertEquals(false, status.registered());
+        assertEquals(false, status.needsCompletion());
+        verify(credentialChanges, never()).isPasswordlessPending(anyLong());
     }
 
     @Test
