@@ -42,6 +42,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.common.storage.StorageClient;
 import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
 import com.preen.preen_backend.accommodation.entity.AccommodationCategory;
 import com.preen.preen_backend.accommodation.entity.AccommodationImage;
@@ -85,11 +86,15 @@ class AccommodationQueryServiceTest {
 	// @InjectMocks: 서비스 생성자에 위의 가짜 Repository를 타입에 맞춰 넣어 줍니다.
 	// 서비스에 새 Repository가 추가돼도(예: 객실·환불 정책) 테스트 코드를 고치지 않아도 컴파일됩니다.
 	// (이 테스트에서 쓰지 않는 새 Repository 자리에는 null이 들어갑니다)
+	// 사진 key → URL 변환. 테스트에서는 받은 값을 그대로 돌려준다.
+	@Mock private StorageClient storageClient;
+
 	@InjectMocks private AccommodationQueryService service;
 
 	@BeforeEach
 	void setUp() {
 		MockitoAnnotations.openMocks(this);
+		when(storageClient.urlFor(any())).thenAnswer(invocation -> invocation.getArgument(0));
 		// 검색 결과는 기본으로 "빈 페이지"를 돌려주게 해 둡니다. 필요한 테스트에서만 바꿉니다.
 		when(accommodationRepository.search(any(), any(), any(), any(), any(), anyBoolean(), any(), any(),
 				anyLong(), any())).thenAnswer(invocation -> new PageImpl<Accommodation>(List.of(),

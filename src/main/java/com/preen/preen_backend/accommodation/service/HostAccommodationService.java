@@ -6,6 +6,7 @@ import com.preen.preen_backend.accommodation.dto.RefundDtos.*;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
 import com.preen.preen_backend.accommodation.repository.*;
 import com.preen.preen_backend.common.exception.BusinessException;
+import com.preen.preen_backend.common.storage.StorageClient;
 import com.preen.preen_backend.host.service.HostService;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +43,8 @@ public class HostAccommodationService {
     private final HostService hostService;
     private final AccommodationQueryService queryService;
     private final AccommodationStatusHistoryRepository statusHistoryRepository;
+    /** 프론트가 보낸 사진 값(업로드 응답 URL 등)을 DB에 저장할 key로 바꾼다. */
+    private final StorageClient storageClient;
 
 
     // ---------- 숙소 ----------
@@ -317,7 +320,7 @@ public class HostAccommodationService {
             return;
         }
         for (int i = 0; i < imageUrls.size(); i++) {
-            imageRepository.save(AccommodationImage.of(accommodationId, imageUrls.get(i), i));
+            imageRepository.save(AccommodationImage.of(accommodationId, storageClient.toKey(imageUrls.get(i)), i));
         }
     }
 
@@ -326,10 +329,11 @@ public class HostAccommodationService {
         if (imageUrls == null) {
             return List.of();
         }
-        for (int i = 0; i < imageUrls.size(); i++) {
-            roomImageRepository.save(RoomImage.of(roomId, imageUrls.get(i), i));
+        List<String> keys = imageUrls.stream().map(storageClient::toKey).toList();
+        for (int i = 0; i < keys.size(); i++) {
+            roomImageRepository.save(RoomImage.of(roomId, keys.get(i), i));
         }
-        return imageUrls;
+        return keys;
     }
 
     private void replaceAmenities(Long accommodationId, List<Long> amenityIds) {

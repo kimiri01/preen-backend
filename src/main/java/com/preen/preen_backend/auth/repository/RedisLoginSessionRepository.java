@@ -1,5 +1,7 @@
+
 package com.preen.preen_backend.auth.repository;
 
+import com.preen.preen_backend.auth.entity.User;
 import com.preen.preen_backend.common.security.CurrentSessionLookup;
 import java.time.Duration;
 import java.time.Instant;
@@ -53,6 +55,7 @@ public class RedisLoginSessionRepository implements CurrentSessionLookup {
             """, Long.class);
 
     private final StringRedisTemplate redis;
+    private final UserRepository users;
 
     // 같은 회원 번호로 다시 저장하면 이전 로그인 정보를 덮어쓴다.
     public Instant save(long userId, LoginSession session) {
@@ -65,38 +68,67 @@ public class RedisLoginSessionRepository implements CurrentSessionLookup {
                 session.refreshTokenHash(),
                 Long.toString(session.issuedAt().toEpochMilli()),
                 Long.toString(expiresAt.toEpochMilli()));
+
         if (!Long.valueOf(1L).equals(result)) {
-            throw new DataRetrievalFailureException("Redis에 로그인 세션을 저장하지 못했습니다.");
+            throw new DataRetrievalFailureException(
+                    "Redis에 로그인 세션을 저장하지 못했습니다.");
         }
+
         return expiresAt;
     }
 
     // 해시만 바꾸므로 처음 정한 만료 시각은 그대로 유지된다.
     public Optional<Instant> rotateRefreshToken(
-            long userId, String sessionId, String currentHash, String newHash) {
+            long userId,
+            String sessionId,
+            String currentHash,
+            String newHash) {
+
         Long result = redis.execute(
                 ROTATE_REFRESH_TOKEN,
                 List.of(KEY_PREFIX + userId),
                 sessionId,
                 currentHash,
                 newHash);
-        return result != null && result > 0 ? Optional.of(Instant.ofEpochMilli(result)) : Optional.empty();
+
+        return result != null && result > 0
+                ? Optional.of(Instant.ofEpochMilli(result))
+                : Optional.empty();
     }
 
-    // 요청한 세션이 회원의 현재 세션인지 확인한다.
+    // 현재 세션이 유효하고 회원이 활성 상태인지 확인한다.
     @Override
     public boolean isCurrentSession(long userId, String sessionId) {
-        Object currentSessionId = redis.opsForHash().get(KEY_PREFIX + userId, "sessionId");
-        return currentSessionId instanceof String currentId && currentId.equals(sessionId);
+        Object currentSessionId =
+                redis.opsForHash().get(
+                        KEY_PREFIX + userId,
+                        "sessionId");
+
+        boolean validSession =
+                currentSessionId instanceof String currentId
+                        && currentId.equals(sessionId);
+
+        if (!validSession) {
+            return false;
+        }
+
+        // 탈퇴 회원의 Redis 세션이 남아 있어도 접근을 차단한다.
+        return users.findById(userId)
+                .filter(User::isActive)
+                .isPresent();
     }
 
     // 예전 세션에서 로그아웃을 요청해도 새 세션은 유지한다.
     public boolean deleteIfCurrent(long userId, String sessionId) {
-        Long result = redis.execute(DELETE_SESSION, List.of(KEY_PREFIX + userId), sessionId);
+        Long result = redis.execute(
+                DELETE_SESSION,
+                List.of(KEY_PREFIX + userId),
+                sessionId);
+
         return Long.valueOf(1L).equals(result);
     }
 
-    // 비밀번호를 재설정한 회원의 현재 로그인 세션을 지운다.
+    // 해당 회원의 현재 로그인 세션을 지운다.
     public void deleteByUserId(long userId) {
         redis.delete(KEY_PREFIX + userId);
     }

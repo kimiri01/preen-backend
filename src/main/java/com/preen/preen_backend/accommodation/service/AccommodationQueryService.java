@@ -37,6 +37,7 @@ import com.preen.preen_backend.accommodation.repository.CategoryRepository;
 import com.preen.preen_backend.accommodation.repository.RegionRepository;
 import com.preen.preen_backend.accommodation.repository.RoomPriceRepository;
 import com.preen.preen_backend.common.response.PageResponse;
+import com.preen.preen_backend.common.storage.StorageClient;
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.*;
 import lombok.RequiredArgsConstructor;
 
@@ -58,6 +59,8 @@ public class AccommodationQueryService {
 	private final AccommodationRepository accommodationRepository;
 	private final AccommodationImageRepository accommodationImageRepository;
 	private final AccommodationAmenityRepository accommodationAmenityRepository;
+	/** DB의 사진 key를 화면용 URL로 바꾼다 (S3면 Presigned URL). */
+	private final StorageClient storageClient;
 	private final RoomRepository roomRepository;
 	private final RoomImageRepository roomImageRepository;
 	private final AmenityRepository amenityRepository;
@@ -158,8 +161,8 @@ public class AccommodationQueryService {
 		List<Long> ids = accommodations.stream().map(Accommodation::getId).toList();
 		Map<Long, String> thumbnails = accommodationImageRepository
 				.findAllByAccommodationIdInOrderBySortOrderAsc(ids).stream()
-				.collect(Collectors.toMap(AccommodationImage::getAccommodationId, AccommodationImage::getImageUrl,
-						(first, later) -> first));
+				.collect(Collectors.toMap(AccommodationImage::getAccommodationId,
+						image -> storageClient.urlFor(image.getImageUrl()), (first, later) -> first));
 		// [kny] 카드의 "최저 1박 요금" = 판매 중(ACTIVE) 객실의 기본가 중 가장 낮은 값 (STAY-001)
 		Map<Long, Integer> minPrices = roomPriceRepository.findMinNightlyPrices(ids).stream()
 				.collect(Collectors.toMap(RoomPriceRepository.MinPrice::getAccommodationId,
@@ -225,7 +228,7 @@ public class AccommodationQueryService {
 		Long id = accommodation.getId();
 		List<String> imageUrls = accommodationImageRepository.findByAccommodationIdOrderBySortOrderAsc(id)
 				.stream()
-				.map(AccommodationImage::getImageUrl)
+				.map(image -> storageClient.urlFor(image.getImageUrl()))
 				.toList();
 
 		List<Long> amenityIds = accommodationAmenityRepository.findByAccommodationId(id)
@@ -278,8 +281,9 @@ public class AccommodationQueryService {
 
 
 	public RoomResponse toRoomResponse(Room room, List<String> imageUrls) {
+		List<String> urls = imageUrls.stream().map(storageClient::urlFor).toList();
 		return new RoomResponse(room.getId(), room.getName(), room.getCapacity(), room.getMaxCapacity(),
-				room.getExtraPersonFee(), room.getNightlyPrice(), room.getStatus(), imageUrls);
+				room.getExtraPersonFee(), room.getNightlyPrice(), room.getStatus(), urls);
 	}
 
 
@@ -322,7 +326,8 @@ public class AccommodationQueryService {
 		}
 		return accommodationImageRepository.findAllByAccommodationIdInOrderBySortOrderAsc(accommodationIds)
 				.stream()
-				.collect(Collectors.toMap(AccommodationImage::getAccommodationId, AccommodationImage::getImageUrl,(first,next)->first));
+				.collect(Collectors.toMap(AccommodationImage::getAccommodationId,
+						image -> storageClient.urlFor(image.getImageUrl()), (first, next) -> first));
 	}
 
 	/** 공개(LISTED) 숙소의 판매 중(ACTIVE) 객실을 id 순으로 돌려준다. 없거나 공개되지 않은 숙소면 ACCOMMODATION_NOT_FOUND(상세 조회와 같은 404). */
@@ -342,7 +347,8 @@ public class AccommodationQueryService {
 			return Map.of();
 		}
 		return roomImageRepository.findByRoomIdInOrderBySortOrderAsc(roomIds).stream()
-				.collect(Collectors.toMap(RoomImage::getRoomId, RoomImage::getImageUrl, (first, next) -> first));
+				.collect(Collectors.toMap(RoomImage::getRoomId,
+						image -> storageClient.urlFor(image.getImageUrl()), (first, next) -> first));
 	}
 
 

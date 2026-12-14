@@ -22,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.preen.preen_backend.accommodation.dto.HostAccommodationDtos.HostAccommodationDetail;
 import com.preen.preen_backend.accommodation.entity.Accommodation;
+import com.preen.preen_backend.common.storage.StorageClient;
 import com.preen.preen_backend.accommodation.entity.Accommodation.ListingStatus;
 import com.preen.preen_backend.accommodation.entity.AccommodationStatusHistory;
 import com.preen.preen_backend.accommodation.repository.AccommodationAmenityRepository;
@@ -51,11 +52,15 @@ class AccommodationStatusReasonTest {
 	@Mock private CategoryRepository categoryRepository;
 	@Mock private RefundPolicyRepository refundPolicyRepository;
 
+	// 사진 key → URL 변환. 테스트에서는 받은 값을 그대로 돌려준다.
+	@Mock private StorageClient storageClient;
+
 	@InjectMocks private AccommodationQueryService service;
 
 	@BeforeEach
 	void setUp() {
 		MockitoAnnotations.openMocks(this);
+		when(storageClient.urlFor(any())).thenAnswer(invocation -> invocation.getArgument(0));
 	}
 
 	@Test
