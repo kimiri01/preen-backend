@@ -35,7 +35,7 @@ import com.preen.preen_backend.accommodation.repository.RegionRepository;
 import com.preen.preen_backend.accommodation.repository.RoomRepository;
 
 /**
- * 숙소 상세(AccommodationQueryService.toHostDetail)의 반려·정지 사유 단위 테스트.
+ * 숙소 상세(HostAccommodationQueryService.toHostDetail)의 반려·정지 사유 단위 테스트.
  * 반려·정지 상태일 때만 상태 변경 이력에서 가장 최근 사유를 읽는지 확인합니다.
  */
 class AccommodationStatusReasonTest {
@@ -51,11 +51,12 @@ class AccommodationStatusReasonTest {
 	@Mock private RegionRepository regionRepository;
 	@Mock private CategoryRepository categoryRepository;
 	@Mock private RefundPolicyRepository refundPolicyRepository;
+	@Mock private RefundPolicyQueryService refundPolicyQueryService;
 
+	@InjectMocks private HostAccommodationQueryService service;
 	// 사진 key → URL 변환. 테스트에서는 받은 값을 그대로 돌려준다.
 	@Mock private StorageClient storageClient;
 
-	@InjectMocks private AccommodationQueryService service;
 
 	@BeforeEach
 	void setUp() {

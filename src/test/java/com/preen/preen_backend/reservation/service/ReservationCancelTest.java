@@ -10,10 +10,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
-import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.AccommodationOwnerQueryService;
+import com.preen.preen_backend.accommodation.service.RefundPolicyQueryService;
+import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.inventory.service.InventoryService;
-import com.preen.preen_backend.payment.service.PaymentQueryService;
 import com.preen.preen_backend.reservation.entity.Reservation;
 import com.preen.preen_backend.reservation.entity.Reservation.Status;
 import com.preen.preen_backend.reservation.entity.ReservationStatusHistory;
@@ -37,12 +38,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 예약 취소(ReservationService.cancel) 단위 테스트.
+ * 예약 취소(ReservationCommandService.cancel) 단위 테스트.
  * DB·토스 없이 Repository·재고·환불을 가짜(mock)로 바꿔서 취소 흐름과 환불 금액 계산을 검사합니다.
  */
 class ReservationCancelTest {
@@ -60,20 +62,30 @@ class ReservationCancelTest {
     @Mock private ReservationRepository reservationRepository;
     @Mock private ReservationPriceItemRepository priceItemRepository;
     @Mock private ReservationStatusHistoryRepository historyRepository;
-    @Mock private AccommodationQueryService accommodationQueryService;
+    @Mock private RoomQueryService roomQueryService;
+    @Mock private AccommodationOwnerQueryService accommodationOwnerQueryService;
+    @Mock private RefundPolicyQueryService refundPolicyQueryService;
     @Mock private InventoryService inventoryService;
     @Mock private RefundInfoProvider refundInfoProvider;
     @Mock private PaymentRefunder paymentRefunder;
-    @Mock private PaymentQueryService paymentQueryService;
+    @Mock private PaidAtProvider paidAtProvider;
+
     @Mock private TransactionTemplate transactionTemplate;
 
-    @InjectMocks private ReservationService service;
+    private ReservationCommandService service;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
-        ReflectionTestUtils.setField(service, "objectMapper", JsonMapper.builder().build());
-        when(accommodationQueryService.getRoomInfo(1L)).thenReturn(new RoomInfo(1L, 10L, "제주 스테이", "오션뷰",
+        ObjectMapper objectMapper = JsonMapper.builder().build();
+        // 취소 응답은 상세 조회와 같은 변환을 쓰므로 진짜 ReservationQueryService에 가짜 의존성을 넣는다.
+        ReservationQueryService queryService = new ReservationQueryService(reservationRepository,
+                priceItemRepository, roomQueryService, refundInfoProvider, paidAtProvider, objectMapper);
+        // 취소에 쓰지 않는 회원 조회·예약 설정 자리에는 null을 넣는다.
+        service = new ReservationCommandService(reservationRepository, priceItemRepository, historyRepository,
+                null, roomQueryService, accommodationOwnerQueryService, refundPolicyQueryService, inventoryService,
+                paymentRefunder, queryService, null, objectMapper);
+        when(roomQueryService.getRoomInfo(1L)).thenReturn(new RoomInfo(1L, 10L, "제주 스테이", "오션뷰",
                 2, 4, new BigDecimal("20000"), new BigDecimal("120000"), true));
     }
 

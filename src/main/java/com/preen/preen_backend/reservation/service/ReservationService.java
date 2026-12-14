@@ -73,7 +73,6 @@ import com.preen.preen_backend.auth.service.UserProfileQueryService.UserProfile;
         private final InventoryService inventoryService;
         private final RefundInfoProvider refundInfoProvider;
         private final PaymentRefunder paymentRefunder;
-        private final PaymentQueryService paymentQueryService;
         private final ApplicationEventPublisher eventPublisher;
         private final TransactionTemplate transactionTemplate;
         private final ReservationProperties properties;

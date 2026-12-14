@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class AdminAccommodationService {
+public class AdminAccommodationCommandService {
 
     private final AccommodationRepository accommodationRepository;
     private final AccommodationStatusHistoryRepository statusHistoryRepository;
