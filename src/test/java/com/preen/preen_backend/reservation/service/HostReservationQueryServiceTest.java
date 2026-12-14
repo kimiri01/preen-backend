@@ -55,7 +55,7 @@ class HostReservationQueryServiceTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         Reservation reservation = reservation();
-        when(reservationRepository.findByReservationNo(RESERVATION_NO)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.findById(RESERVATION_ID)).thenReturn(Optional.of(reservation));
         when(roomQueryService.getRoomInfo(ROOM_ID)).thenReturn(new RoomInfo(ROOM_ID, ACCOMMODATION_ID,
                 "북촌 한옥스테이", "온돌방", 2, 4, BigDecimal.ZERO, new BigDecimal("100000"), true));
     }
@@ -67,8 +67,9 @@ class HostReservationQueryServiceTest {
         when(priceItemRepository.findByReservationIdInOrderByIdAsc(List.of(RESERVATION_ID))).thenReturn(List.of());
         when(refundInfoProvider.findByReservationIds(List.of(RESERVATION_ID))).thenReturn(Map.of());
 
-        HostReservationDetail detail = service.getDetailForHost(HOST_USER_ID, RESERVATION_NO);
+        HostReservationDetail detail = service.getDetailForHost(HOST_USER_ID, RESERVATION_ID);
 
+        assertEquals(RESERVATION_ID, detail.id());
         assertEquals(RESERVATION_NO, detail.reservationNo());
         assertEquals(ACCOMMODATION_ID, detail.accommodationId());
         assertEquals("온돌방", detail.roomName());
@@ -80,10 +81,23 @@ class HostReservationQueryServiceTest {
         when(accommodationOwnerQueryService.isOwnedBy(ACCOMMODATION_ID, HOST_USER_ID)).thenReturn(false);
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> service.getDetailForHost(HOST_USER_ID, RESERVATION_NO));
+                () -> service.getDetailForHost(HOST_USER_ID, RESERVATION_ID));
 
         assertEquals(ReservationErrorCode.RESERVATION_NOT_FOUND, exception.getErrorCode());
         verify(priceItemRepository, never()).findByReservationIdInOrderByIdAsc(any());
+    }
+
+    @Test
+    @DisplayName("없는 예약 ID면 RESERVATION_NOT_FOUND")
+    void getDetailForHost_notFound() {
+        Long unknownId = 999L;
+        when(reservationRepository.findById(unknownId)).thenReturn(Optional.empty());
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> service.getDetailForHost(HOST_USER_ID, unknownId));
+
+        assertEquals(ReservationErrorCode.RESERVATION_NOT_FOUND, exception.getErrorCode());
+        verify(accommodationOwnerQueryService, never()).isOwnedBy(any(), any());
     }
 
     @Test

@@ -51,10 +51,10 @@ public class HostReservationQueryService {
         return PageResponse.of(reservations, r -> HostReservationSummary.of(r, rooms.get(r.getRoomId())));
     }
 
-    /** 호스트 본인 숙소의 예약 상세. 예약번호로 찾는다. */
+    /** 호스트 본인 숙소의 예약 상세. 예약 ID로 찾는다. */
     @Transactional(readOnly = true)
-    public HostReservationDetail getDetailForHost(Long hostUserId, String reservationNo) {
-        Reservation r = reservationRepository.findByReservationNo(reservationNo)
+    public HostReservationDetail getDetailForHost(Long hostUserId, Long reservationId) {
+        Reservation r = reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new BusinessException(ReservationErrorCode.RESERVATION_NOT_FOUND));
 
         RoomInfo room = roomQueryService.getRoomInfo(r.getRoomId());

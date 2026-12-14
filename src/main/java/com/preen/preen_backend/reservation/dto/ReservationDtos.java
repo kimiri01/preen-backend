@@ -157,7 +157,7 @@ public class ReservationDtos {
     }
 
     public record HostReservationSummary(
-
+            Long id,
             String reservationNo,
             Long accommodationId,
             String accommodationName,
@@ -172,7 +172,7 @@ public class ReservationDtos {
             OffsetDateTime createdAt
     ) {
         public static HostReservationSummary of(Reservation r, RoomInfo room) {
-            return new HostReservationSummary( r.getReservationNo(), room.accommodationId(),
+            return new HostReservationSummary(r.getId(), r.getReservationNo(), room.accommodationId(),
                     room.accommodationName(), r.getRoomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(),
                     r.getGuestCount(), r.getGuestName(), r.getTotalPrice(), r.getStatus().name(), toKst(r.getCreatedAt()));
 
@@ -182,6 +182,7 @@ public class ReservationDtos {
 
 
     public record HostReservationDetail(
+            Long id,
             String reservationNo,
             Long accommodationId,
             String accommodationName,
@@ -202,7 +203,7 @@ public class ReservationDtos {
         /** 호스트가 보는 예약 상세. refund는 환불이 없었으면 null. */
         public static HostReservationDetail of(Reservation r, RoomInfo room, List<ReservationPriceItem> items,
                                                RefundInfo refund) {
-            return new HostReservationDetail(r.getReservationNo(), room.accommodationId(), room.accommodationName(),
+            return new HostReservationDetail(r.getId(), r.getReservationNo(), room.accommodationId(), room.accommodationName(),
                     r.getRoomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(), r.getGuestCount(),
                     r.getGuestName(), r.getGuestPhone(), r.getTotalPrice(), r.getStatus().name(),
                     toKst(r.getCancelledAt()), toKst(r.getCreatedAt()),
