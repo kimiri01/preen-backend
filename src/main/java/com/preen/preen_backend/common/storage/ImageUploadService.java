@@ -27,8 +27,12 @@ public class ImageUploadService {
         this.clock = clock;
     }
 
-    /** 형식과 크기를 검사한 뒤 저장하고 URL을 돌려준다. */
-    public String upload(MultipartFile file) {
+    /** 업로드 결과. key는 DB에 저장할 값, url은 미리보기용 주소다. */
+    public record UploadedImage(String key, String url) {
+    }
+
+    /** 형식과 크기를 검사한 뒤 저장하고 key와 미리보기 URL을 돌려준다. */
+    public UploadedImage upload(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BusinessException(StorageErrorCode.EMPTY_FILE);
         }
@@ -39,10 +43,11 @@ public class ImageUploadService {
 
         LocalDate today = LocalDate.now(clock.withZone(KST));
         // 파일명은 서버가 만든다. 원본 파일명은 경로에 쓰지 않는다.
-        String key = "%d/%02d/%s.%s".formatted(
+        String key = "images/%d/%02d/%s.%s".formatted(
                 today.getYear(), today.getMonthValue(), UUID.randomUUID(), type.extension());
         try (InputStream in = file.getInputStream()) {
-            return storageClient.store(key, in, type.contentType());
+            String storedKey = storageClient.store(key, in, file.getSize(), type.contentType());
+            return new UploadedImage(storedKey, storageClient.urlFor(storedKey));
         } catch (IOException e) {
             throw new BusinessException(StorageErrorCode.STORE_FAILED, e);
         }

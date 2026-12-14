@@ -58,12 +58,17 @@ class AccommodationDetailQueryServiceTest {
 	// 환불정책 조회. 따로 정하지 않으면 Optional.empty()(정책 없음)를 돌려줍니다.
 	private final RefundPolicyQueryService refundPolicyQueryService = mock(RefundPolicyQueryService.class);
 
+	// 사진 key → URL 변환. 받은 값을 그대로 돌려준다.
+	private final StorageClient storageClient = mock(StorageClient.class);
+
 	private AccommodationDetailQueryService service;
 
 	@BeforeEach
 	void setUp() {
+		when(storageClient.urlFor(any())).thenAnswer(invocation -> invocation.getArgument(0));
 		service = new AccommodationDetailQueryService(accommodationRepository, categoryRepository,
-				regionRepository, accommodationImageRepository, amenityRepository, refundPolicyQueryService);
+				regionRepository, accommodationImageRepository, amenityRepository, accommodationQueryService,
+				storageClient);
 	}
 
 	@Test

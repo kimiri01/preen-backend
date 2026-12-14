@@ -14,6 +14,7 @@ public enum AuthErrorCode implements ErrorCode {
     SIGNUP_PROOF_INVALID(HttpStatus.BAD_REQUEST, "이메일 인증이 유효하지 않습니다. 다시 인증해 주세요."),
     PASSWORD_RESET_TOKEN_INVALID(HttpStatus.BAD_REQUEST, "재설정 링크가 유효하지 않거나 만료되었습니다. 새 링크를 요청해 주세요."),
     PASSWORD_INVALID(HttpStatus.BAD_REQUEST, "비밀번호 조건 또는 비밀번호 확인이 올바르지 않습니다."),
+    WITHDRAWAL_PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "현재 비밀번호가 일치하지 않습니다."),
     AGE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "만 14세 이상부터 가입할 수 있습니다."),
     TERMS_INVALID(HttpStatus.BAD_REQUEST, "약관 버전과 필수 동의 항목을 확인해 주세요."),
     EMAIL_ALREADY_REGISTERED(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),

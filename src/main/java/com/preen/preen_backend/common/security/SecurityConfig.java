@@ -70,6 +70,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(config -> config
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.GET, publicGetPaths).permitAll()
                         .requestMatchers(HttpMethod.POST, publicPostPaths).permitAll()
                         // 호스트 전용 API: JWT의 role이 HOST인 회원만 허용
