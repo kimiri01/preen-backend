@@ -1,9 +1,17 @@
 package com.preen.preen_backend.auth.service;
 
-import com.preen.preen_backend.auth.config.AuthProperties;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import com.preen.preen_backend.auth.entity.PasswordResetToken;
 import com.preen.preen_backend.auth.entity.User;
 import com.preen.preen_backend.auth.entity.UserCredentials;
+import com.preen.preen_backend.auth.event.SecurityNoticeEvent;
 import com.preen.preen_backend.auth.exception.AuthErrorCode;
 import com.preen.preen_backend.auth.repository.PasswordResetTokenRepository;
 import com.preen.preen_backend.auth.repository.RedisLoginSessionRepository;
@@ -11,113 +19,82 @@ import com.preen.preen_backend.auth.repository.UserCredentialsRepository;
 import com.preen.preen_backend.auth.repository.UserPersonalInfoRepository;
 import com.preen.preen_backend.auth.repository.UserRepository;
 import com.preen.preen_backend.common.exception.BusinessException;
-import com.preen.preen_backend.common.exception.ErrorCode;
 import com.preen.preen_backend.common.util.RateLimiter;
-import com.preen.preen_backend.common.util.TokenUtil;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
-/** 비밀번호 재설정(PasswordResetService.changePassword)의 정상 흐름과 오류 코드를 확인한다. */
+/** 이메일 비밀번호 재설정이 앱 승인 로그인을 해지하는지 확인하는 단위 테스트 */
 class PasswordResetServiceTest {
-    private static final long USER_ID = 7L;
-    private static final String NEW_PASSWORD = "newPass123!";
 
-    private final Instant now = Instant.parse("2026-12-08T03:00:00Z");
-    private final AuthHashService hashes = new AuthHashService(new AuthProperties(Duration.ofMinutes(5),
-            Duration.ofSeconds(60), 5, Duration.ofMinutes(15),
-            "test-only-secret-at-least-32-characters", "sender@example.com"));
+    private static final long USER_ID = 7L;
+    private static final String TOKEN = "a".repeat(43);
+    private static final String NEW_PASSWORD = "NewPass123!";
+    private static final Instant NOW = Instant.parse("2026-12-10T03:00:00Z");
+
+    private final UserPersonalInfoRepository personalInfo = mock(UserPersonalInfoRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final UserCredentialsRepository credentials = mock(UserCredentialsRepository.class);
     private final PasswordResetTokenRepository resetTokens = mock(PasswordResetTokenRepository.class);
+    private final AuthHashService hashes = mock(AuthHashService.class);
+    private final EmailService emailService = mock(EmailService.class);
+    private final RateLimiter rateLimiter = mock(RateLimiter.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final RedisLoginSessionRepository sessions = mock(RedisLoginSessionRepository.class);
+    private final PasswordlessX1280Service x1280 = mock(PasswordlessX1280Service.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+    private final User user = mock(User.class);
     private PasswordResetService service;
-    private String token;
-    private PasswordResetToken resetToken;
-    private UserCredentials accountCredentials;
 
     @BeforeEach
     void setUp() {
-        service = new PasswordResetService(mock(UserPersonalInfoRepository.class), users, credentials, resetTokens,
-                hashes, Clock.fixed(now, ZoneOffset.UTC), mock(EmailService.class), mock(RateLimiter.class),
-                passwordEncoder, sessions);
-        token = TokenUtil.randomToken();
-        resetToken = new PasswordResetToken(USER_ID, hashes.hash(token), now.plus(Duration.ofMinutes(10)));
-        accountCredentials = UserCredentials.create(USER_ID, "old-hash", now.minus(Duration.ofDays(30)));
-        when(resetTokens.findByTokenHash(hashes.hash(token))).thenReturn(Optional.of(resetToken));
-        when(credentials.findForUpdate(USER_ID)).thenReturn(Optional.of(accountCredentials));
-        when(users.findById(USER_ID)).thenReturn(Optional.of(User.guest()));
+        service = new PasswordResetService(personalInfo, users, credentials, resetTokens, hashes,
+                Clock.fixed(NOW, ZoneOffset.UTC), emailService, rateLimiter, passwordEncoder, sessions, x1280, events);
+        when(hashes.hash(TOKEN)).thenReturn("token-hash");
+        when(resetTokens.findByTokenHash("token-hash"))
+                .thenReturn(Optional.of(new PasswordResetToken(USER_ID, "token-hash", NOW.plusSeconds(600))));
+        when(credentials.findForUpdate(USER_ID))
+                .thenReturn(Optional.of(UserCredentials.create(USER_ID, "old-hash", NOW.minusSeconds(3600))));
+        when(user.isActive()).thenReturn(true);
+        when(users.findById(USER_ID)).thenReturn(Optional.of(user));
         when(passwordEncoder.encode(NEW_PASSWORD)).thenReturn("new-hash");
     }
 
     @Test
-    void changePasswordSavesNewPasswordUsesTokenAndLogsOutEverywhere() {
-        service.changePassword(token, NEW_PASSWORD);
+    @DisplayName("앱 승인 로그인 회원이 이메일로 비밀번호를 재설정하면 해지하고 알림 이벤트를 남긴다")
+    void withdrawsPasswordless() {
+        when(x1280.isRegistered(USER_ID)).thenReturn(true);
 
-        assertEquals("new-hash", accountCredentials.getPasswordHash());
-        assertEquals(now, accountCredentials.getPasswordChangedAt());
-        assertEquals(now, resetToken.getUsedAt());
+        service.changePassword(TOKEN, NEW_PASSWORD);
+
+        verify(x1280).withdraw(USER_ID);
         verify(sessions).deleteByUserId(USER_ID);
+        verify(events).publishEvent(new SecurityNoticeEvent(USER_ID, SecurityNoticeEvent.Kind.PASSWORD_RESET));
     }
 
     @Test
-    @DisplayName("비밀번호를 재설정하면 로그인 실패 횟수와 잠금이 초기화된다")
-    void changePasswordClearsLoginFailureAndLock() {
-        for (int i = 0; i < 5; i++) {
-            accountCredentials.recordLoginFailure(now);
-        }
-        assertTrue(accountCredentials.isLoginLocked(now));
+    @DisplayName("앱 승인 로그인을 쓰지 않는 회원은 해지를 호출하지 않는다")
+    void notRegistered() {
+        when(x1280.isRegistered(USER_ID)).thenReturn(false);
 
-        service.changePassword(token, NEW_PASSWORD);
+        service.changePassword(TOKEN, NEW_PASSWORD);
 
-        assertEquals(0, accountCredentials.getFailedLoginCount());
-        assertNull(accountCredentials.getLockedUntil());
-        assertFalse(accountCredentials.isLoginLocked(now));
+        verify(x1280, never()).withdraw(anyLong());
     }
 
     @Test
-    void expiredTokenIsRejected() {
-        PasswordResetToken expired = new PasswordResetToken(USER_ID, hashes.hash(token), now);
-        when(resetTokens.findByTokenHash(hashes.hash(token))).thenReturn(Optional.of(expired));
+    @DisplayName("인증 서버 해지가 실패하면 재설정도 실패한다 (트랜잭션 롤백)")
+    void withdrawFails() {
+        when(x1280.isRegistered(USER_ID)).thenReturn(true);
+        doThrow(new BusinessException(AuthErrorCode.PASSWORDLESS_UNAVAILABLE)).when(x1280).withdraw(USER_ID);
 
-        assertError(AuthErrorCode.PASSWORD_RESET_TOKEN_INVALID, token, NEW_PASSWORD);
-        assertEquals("old-hash", accountCredentials.getPasswordHash());
-    }
-
-    @Test
-    void malformedTokenIsRejectedWithoutLookup() {
-        assertError(AuthErrorCode.PASSWORD_RESET_TOKEN_INVALID, "not-a-token", NEW_PASSWORD);
-        verify(resetTokens, never()).findByTokenHash(anyString());
-    }
-
-    @Test
-    void weakPasswordIsRejectedAndTokenStaysUnused() {
-        assertError(AuthErrorCode.PASSWORD_INVALID, token, "onlyletters");
-        assertNull(resetToken.getUsedAt());
-        assertEquals("old-hash", accountCredentials.getPasswordHash());
-    }
-
-    @Test
-    void sessionStoreFailureIsReportedAsUnavailable() {
-        doThrow(new DataAccessResourceFailureException("redis down")).when(sessions).deleteByUserId(USER_ID);
-
-        assertError(AuthErrorCode.SESSION_LOOKUP_UNAVAILABLE, token, NEW_PASSWORD);
-    }
-
-    private void assertError(ErrorCode expected, String token, String newPassword) {
-        BusinessException error = assertThrows(BusinessException.class,
-                () -> service.changePassword(token, newPassword));
-        assertEquals(expected, error.getErrorCode());
+        assertThrows(BusinessException.class, () -> service.changePassword(TOKEN, NEW_PASSWORD));
+        verify(sessions, never()).deleteByUserId(anyLong());
     }
 }

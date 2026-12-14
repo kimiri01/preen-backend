@@ -3,9 +3,11 @@ package com.preen.preen_backend.auth.service;
 
 import com.preen.preen_backend.auth.entity.User;
 import com.preen.preen_backend.auth.entity.UserCredentials;
+import com.preen.preen_backend.auth.entity.UserPersonalInfo;
 import com.preen.preen_backend.auth.exception.AuthErrorCode;
 import com.preen.preen_backend.auth.repository.RedisLoginSessionRepository;
 import com.preen.preen_backend.auth.repository.UserCredentialsRepository;
+import com.preen.preen_backend.auth.repository.UserPersonalInfoRepository;
 import com.preen.preen_backend.auth.repository.UserRepository;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.exception.CommonErrorCode;
@@ -47,6 +49,9 @@ class WithdrawalServiceTest {
     private final PasswordEncoder passwordEncoder =
             mock(PasswordEncoder.class);
 
+    private final UserPersonalInfoRepository personalInfo =
+            mock(UserPersonalInfoRepository.class);
+
     private final UserCredentials accountCredentials =
             mock(UserCredentials.class);
 
@@ -61,6 +66,7 @@ class WithdrawalServiceTest {
 
     private WithdrawalService service;
     private User user;
+    private UserPersonalInfo info;
 
     @BeforeEach
     void setUp() {
@@ -70,7 +76,8 @@ class WithdrawalServiceTest {
                 sessions,
                 passwordEncoder,
                 new RateLimiter(clock),
-                clock
+                clock,
+                personalInfo
         );
 
         user = User.guest();
@@ -90,6 +97,12 @@ class WithdrawalServiceTest {
 
         when(passwordEncoder.matches(PASSWORD, PASSWORD_HASH))
                 .thenReturn(true);
+
+        info = UserPersonalInfo.create(
+                USER_ID, "홍길동", "encrypted-email", "email-hash", null);
+
+        when(personalInfo.findById(USER_ID))
+                .thenReturn(Optional.of(info));
 
         TransactionSynchronizationManager.initSynchronization();
     }
@@ -117,6 +130,28 @@ class WithdrawalServiceTest {
                 TransactionSynchronization.STATUS_COMMITTED);
 
         verify(sessions).deleteByUserId(USER_ID);
+    }
+
+    // 탈퇴하면 같은 이메일로 다시 가입할 수 있도록 이메일 해시를 비웁니다.
+    @Test
+    void releasesEmailHashOnWithdrawal() {
+        service.withdraw(principal, PASSWORD);
+
+        assertNull(info.getEmailHash());
+    }
+
+    // 비밀번호가 틀려 탈퇴하지 못하면 이메일 해시를 그대로 둡니다.
+    @Test
+    void keepsEmailHashWhenPasswordMismatch() {
+        when(passwordEncoder.matches(PASSWORD, PASSWORD_HASH))
+                .thenReturn(false);
+
+        assertThrows(
+                BusinessException.class,
+                () -> service.withdraw(principal, PASSWORD)
+        );
+
+        assertEquals("email-hash", info.getEmailHash());
     }
 
     // 로그인하지 않은 요청을 거절합니다.
