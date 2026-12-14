@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 
 import com.preen.preen_backend.accommodation.dto.RoomInfo;
 import com.preen.preen_backend.accommodation.exception.AccommodationErrorCode;
-import com.preen.preen_backend.accommodation.service.AccommodationQueryService;
+import com.preen.preen_backend.accommodation.service.RoomQueryService;
 import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.inventory.dto.RoomAvailabilityDtos.AvailabilityResponse;
 import com.preen.preen_backend.inventory.dto.RoomAvailabilityDtos.RoomAvailability;
@@ -41,25 +41,25 @@ class RoomAvailabilityQueryServiceTest {
 	private static final LocalDate CHECK_IN = LocalDate.of(2026, 12, 10);
 	private static final LocalDate CHECK_OUT = LocalDate.of(2026, 12, 12);
 
-	private final AccommodationQueryService accommodationQueryService = mock(AccommodationQueryService.class);
+	private final RoomQueryService roomQueryService = mock(RoomQueryService.class);
 	private final InventoryService inventoryService = mock(InventoryService.class);
 	// 현재 시각: UTC 2026-12-09 15:30 = 한국 시간 2026-12-10 00:30
 	private final Clock clock = Clock.fixed(Instant.parse("2026-12-09T15:30:00Z"), ZoneOffset.UTC);
 
 	private final RoomAvailabilityQueryService service = new RoomAvailabilityQueryService(
-			accommodationQueryService, inventoryService, clock);
+			roomQueryService, inventoryService, clock);
 
 	@Test
 	@DisplayName("활성 객실마다 객실 정보·대표 사진·재고 요약을 합쳐 돌려준다")
 	void getCombinesRoomsWithSummaryAndImages() {
 		// given: 공개 숙소의 활성 객실 2개 (판매 중지 객실은 숙소 조회 서비스가 이미 뺀다)
-		when(accommodationQueryService.getActiveRoomsOfListedAccommodation(ACCOMMODATION_ID))
+		when(roomQueryService.getActiveRoomsOfListedAccommodation(ACCOMMODATION_ID))
 				.thenReturn(List.of(room(1L, "오션뷰", "120000"), room(2L, "가든", "90000")));
 		when(inventoryService.summarize(List.of(1L, 2L), CHECK_IN, CHECK_OUT)).thenReturn(Map.of(
 				1L, new StaySummary(true, 2, new BigDecimal("250000")),
 				2L, new StaySummary(false, null, null)));
 		// 1번 객실만 대표 사진이 있다
-		when(accommodationQueryService.getRoomMainImageUrls(List.of(1L, 2L)))
+		when(roomQueryService.getRoomMainImageUrls(List.of(1L, 2L)))
 				.thenReturn(Map.of(1L, "ocean-main.jpg"));
 
 		// when
@@ -90,7 +90,7 @@ class RoomAvailabilityQueryServiceTest {
 	@Test
 	@DisplayName("없거나 공개되지 않은 숙소는 ACCOMMODATION_NOT_FOUND(404)이고, 재고를 조회하지 않는다")
 	void getThrowsNotFoundWhenNotListed() {
-		when(accommodationQueryService.getActiveRoomsOfListedAccommodation(ACCOMMODATION_ID))
+		when(roomQueryService.getActiveRoomsOfListedAccommodation(ACCOMMODATION_ID))
 				.thenThrow(new BusinessException(AccommodationErrorCode.ACCOMMODATION_NOT_FOUND));
 
 		BusinessException exception = assertThrows(BusinessException.class,
@@ -103,7 +103,7 @@ class RoomAvailabilityQueryServiceTest {
 	@Test
 	@DisplayName("체크인이 한국 날짜 기준 오늘보다 이전이면 INVALID_DATE_RANGE (UTC 날짜가 아니라 KST로 판단)")
 	void getRejectsPastCheckInByKoreanDate() {
-		when(accommodationQueryService.getActiveRoomsOfListedAccommodation(ACCOMMODATION_ID))
+		when(roomQueryService.getActiveRoomsOfListedAccommodation(ACCOMMODATION_ID))
 				.thenReturn(List.of(room(1L, "오션뷰", "120000")));
 
 		// UTC로는 오늘(12-09)이지만 한국은 이미 12-10이라 어제가 된다
@@ -117,14 +117,14 @@ class RoomAvailabilityQueryServiceTest {
 	@Test
 	@DisplayName("활성 객실이 없어도 날짜 검증(summarize)을 거친 뒤 빈 목록을 돌려주고, 사진은 조회하지 않는다")
 	void getReturnsEmptyRoomsAfterDateValidation() {
-		when(accommodationQueryService.getActiveRoomsOfListedAccommodation(ACCOMMODATION_ID)).thenReturn(List.of());
+		when(roomQueryService.getActiveRoomsOfListedAccommodation(ACCOMMODATION_ID)).thenReturn(List.of());
 		when(inventoryService.summarize(List.of(), CHECK_IN, CHECK_OUT)).thenReturn(Map.of());
 
 		AvailabilityResponse response = service.get(ACCOMMODATION_ID, CHECK_IN, CHECK_OUT);
 
 		assertTrue(response.rooms().isEmpty());
 		verify(inventoryService).summarize(List.of(), CHECK_IN, CHECK_OUT);
-		verify(accommodationQueryService, never()).getRoomMainImageUrls(any());
+		verify(roomQueryService, never()).getRoomMainImageUrls(any());
 	}
 
 	// ===== 테스트용 데이터 만들기 =====

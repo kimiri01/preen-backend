@@ -15,7 +15,8 @@ public enum PaymentErrorCode implements ErrorCode {
     PAYMENT_TOSS_NOT_DONE(HttpStatus.CONFLICT, "토스에서 결제 완료 상태를 확인할 수 없습니다."),
     PAYMENT_TOSS_TEST_KEY_REQUIRED(HttpStatus.SERVICE_UNAVAILABLE, "토스 테스트 결제가 설정되지 않았습니다."),
     PAYMENT_TOSS_REJECTED(HttpStatus.PAYMENT_REQUIRED, "토스에서 결제 승인 요청을 거절했습니다."),
-    PAYMENT_TOSS_RESULT_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "토스 결제 승인 결과를 확인할 수 없습니다.");
+    PAYMENT_TOSS_RESULT_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "토스 결제 승인 결과를 확인할 수 없습니다."),
+    PAYMENT_TOSS_CANCEL_FAILED(HttpStatus.BAD_GATEWAY, "결제 취소에 실패했습니다. 잠시 후 다시 시도해 주세요.");
 
     private final HttpStatus status;
     private final String message;

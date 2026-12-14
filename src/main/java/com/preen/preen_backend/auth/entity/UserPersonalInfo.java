@@ -50,4 +50,9 @@ public class UserPersonalInfo {
         this.phone = encryptedPhone;
         this.phoneHash = phoneHash;
     }
+
+    // 탈퇴한 회원의 이메일로 다시 가입할 수 있도록 가입 확인용 해시를 비웁니다.
+    public void releaseEmail() {
+        this.emailHash = null;
+    }
 }

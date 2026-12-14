@@ -67,7 +67,7 @@ class AdminAccommodationQueryServiceTest {
 	private final CategoryRepository categoryRepository = mock(CategoryRepository.class);
 	private final RoomRepository roomRepository = mock(RoomRepository.class);
 	private final RefundPolicyRepository refundPolicyRepository = mock(RefundPolicyRepository.class);
-	private final AccommodationQueryService accommodationQueryService = mock(AccommodationQueryService.class);
+	private final HostAccommodationQueryService hostAccommodationQueryService = mock(HostAccommodationQueryService.class);
 	private final AccommodationStatusHistoryRepository statusHistoryRepository =
 			mock(AccommodationStatusHistoryRepository.class);
 
@@ -77,7 +77,7 @@ class AdminAccommodationQueryServiceTest {
 	void setUp() {
 		service = new AdminAccommodationQueryService(accommodationRepository, hostAccountRepository,
 				regionRepository, categoryRepository, roomRepository, refundPolicyRepository,
-				accommodationQueryService, statusHistoryRepository);
+				hostAccommodationQueryService, statusHistoryRepository);
 	}
 
 	@Test
@@ -145,7 +145,7 @@ class AdminAccommodationQueryServiceTest {
 	void returnsDetailWithBusiness() {
 		Accommodation accommodation = accommodation(10L, 100L);
 		when(accommodationRepository.findById(10L)).thenReturn(Optional.of(accommodation));
-		when(accommodationQueryService.toHostDetail(accommodation, false)).thenReturn(new HostAccommodationDetail(
+		when(hostAccommodationQueryService.toHostDetail(accommodation, false)).thenReturn(new HostAccommodationDetail(
 				10L, "숙소10", null, "주소", 1L, "서울", 2L, "호텔", null, null, LocalTime.of(15, 0),
 				LocalTime.of(11, 0), ListingStatus.PENDING, null, List.of(), List.of(), List.of(), null));
 		when(hostAccountRepository.findBusiness(100L)).thenReturn(Optional.of(business("프린 사업자", "1234567890")));
