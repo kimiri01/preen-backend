@@ -37,7 +37,7 @@ class HostServiceTest {
     @Test
     @DisplayName("사업자가 있으면 사업자 ID를 돌려준다")
     void findBusinessIdOf_found() {
-        HostBusiness business = HostBusiness.approved(USER_ID, "프린 스테이", "1234567890",
+        HostBusiness business = HostBusiness.pending(USER_ID, "프린 스테이", "1234567890",
                 LocalDateTime.of(2026, 11, 1, 0, 0));
         ReflectionTestUtils.setField(business, "id", 100L);
         when(businessRepository.findFirstByHostUserIdOrderByIdAsc(USER_ID)).thenReturn(Optional.of(business));
