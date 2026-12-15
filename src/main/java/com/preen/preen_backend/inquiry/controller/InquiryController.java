@@ -1,14 +1,11 @@
 package com.preen.preen_backend.inquiry.controller;
 
-import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.response.ApiResponse;
 import com.preen.preen_backend.common.response.PageResponse;
 import com.preen.preen_backend.common.security.AuthenticatedUser;
-import com.preen.preen_backend.common.security.UserRole;
 import com.preen.preen_backend.inquiry.dto.InquiryCreateRequest;
 import com.preen.preen_backend.inquiry.dto.InquiryCreateResponse;
 import com.preen.preen_backend.inquiry.dto.InquirySummaryResponse;
-import com.preen.preen_backend.inquiry.exception.InquiryErrorCode;
 import com.preen.preen_backend.inquiry.service.InquiryCommandService;
 import com.preen.preen_backend.inquiry.service.InquiryQueryService;
 import jakarta.validation.Valid;
@@ -48,15 +45,9 @@ public class InquiryController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        if (authUser.role() != UserRole.GUEST) {
-            throw new BusinessException(
-                    InquiryErrorCode.INQUIRY_LIST_ACCESS_DENIED
-            );
-        }
-
         return ApiResponse.ok(
                 inquiryQueryService.getMyInquiries(
-                        authUser.userId(),
+                        authUser,
                         page,
                         size
                 )

@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
-/** 문의 작성 및 목록 조회 API의 요청 전달과 권한을 검증합니다. */
+/** 문의 작성 및 목록 조회 API의 요청 전달과 예외를 검증합니다. */
 @ExtendWith(MockitoExtension.class)
 class InquiryControllerTest {
 
@@ -93,7 +93,7 @@ class InquiryControllerTest {
     // 70번 내 문의 목록 조회 테스트
 
     @Test
-    @DisplayName("게스트 회원은 본인의 문의 목록을 조회할 수 있다")
+    @DisplayName("인증된 회원과 페이지 조건을 조회 서비스에 전달한다")
     void guestCanGetMyInquiries() {
         AuthenticatedUser authUser =
                 new AuthenticatedUser(1L, UserRole.GUEST, "test-session");
@@ -116,40 +116,26 @@ class InquiryControllerTest {
                         false
                 );
 
-        when(inquiryQueryService.getMyInquiries(1L, 0, 20))
+        when(inquiryQueryService.getMyInquiries(authUser, 0, 20))
                 .thenReturn(response);
 
         assertThat(inquiryController.getMyInquiries(authUser, 0, 20))
                 .isNotNull();
 
-        verify(inquiryQueryService).getMyInquiries(1L, 0, 20);
+        verify(inquiryQueryService).getMyInquiries(authUser, 0, 20);
         verifyNoInteractions(inquiryCommandService);
     }
 
     @Test
-    @DisplayName("호스트 회원은 게스트 문의 목록 조회 권한이 없다")
-    void hostCannotGetMyInquiries() {
+    @DisplayName("서비스에서 발생한 문의 목록 조회 권한 오류를 전달한다")
+    void propagatesListAccessDeniedException() {
         AuthenticatedUser authUser =
                 new AuthenticatedUser(2L, UserRole.HOST, "test-session");
 
-        assertThatThrownBy(() ->
-                inquiryController.getMyInquiries(authUser, 0, 20))
-                .isInstanceOfSatisfying(
-                        BusinessException.class,
-                        exception -> assertThat(exception.getErrorCode())
-                                .isEqualTo(
-                                        InquiryErrorCode.INQUIRY_LIST_ACCESS_DENIED
-                                )
-                );
-
-        verifyNoInteractions(inquiryQueryService);
-    }
-
-    @Test
-    @DisplayName("관리자는 게스트 문의 목록 조회 권한이 없다")
-    void adminCannotGetMyInquiries() {
-        AuthenticatedUser authUser =
-                new AuthenticatedUser(3L, UserRole.ADMIN, "test-session");
+        when(inquiryQueryService.getMyInquiries(authUser, 0, 20))
+                .thenThrow(new BusinessException(
+                        InquiryErrorCode.INQUIRY_LIST_ACCESS_DENIED
+                ));
 
         assertThatThrownBy(() ->
                 inquiryController.getMyInquiries(authUser, 0, 20))
@@ -161,6 +147,7 @@ class InquiryControllerTest {
                                 )
                 );
 
-        verifyNoInteractions(inquiryQueryService);
+        verify(inquiryQueryService).getMyInquiries(authUser, 0, 20);
+        verifyNoInteractions(inquiryCommandService);
     }
 }

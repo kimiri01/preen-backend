@@ -1,8 +1,12 @@
 package com.preen.preen_backend.inquiry.service;
 
+import com.preen.preen_backend.common.exception.BusinessException;
 import com.preen.preen_backend.common.response.PageResponse;
+import com.preen.preen_backend.common.security.AuthenticatedUser;
+import com.preen.preen_backend.common.security.UserRole;
 import com.preen.preen_backend.inquiry.dto.InquirySummaryResponse;
 import com.preen.preen_backend.inquiry.entity.Inquiry;
+import com.preen.preen_backend.inquiry.exception.InquiryErrorCode;
 import com.preen.preen_backend.inquiry.repository.InquiryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -21,12 +25,21 @@ public class InquiryQueryService {
 
     private final InquiryRepository inquiryRepository;
 
-    /** 본인이 작성한 문의를 최신순으로 조회합니다. */
+    /**
+     * 본인이 작성한 문의를 최신순으로 조회합니다.
+     */
     public PageResponse<InquirySummaryResponse> getMyInquiries(
-            long userId,
+            AuthenticatedUser authUser,
             int page,
             int size
     ) {
+        // 게스트 회원만 문의 목록을 조회할 수 있도록 권한을 확인합니다.
+        if (authUser.role() != UserRole.GUEST) {
+            throw new BusinessException(
+                    InquiryErrorCode.INQUIRY_LIST_ACCESS_DENIED
+            );
+        }
+
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
 
@@ -37,18 +50,8 @@ public class InquiryQueryService {
         );
 
         Page<Inquiry> inquiries =
-                inquiryRepository.findByUserId(userId, pageable);
+                inquiryRepository.findByUserId(authUser.userId(), pageable);
 
-        return PageResponse.of(inquiries, this::toSummaryResponse);
-    }
-
-    /** 문의 Entity를 목록 응답 DTO로 변환합니다. */
-    private InquirySummaryResponse toSummaryResponse(Inquiry inquiry) {
-        return new InquirySummaryResponse(
-                inquiry.getId(),
-                inquiry.getTitle(),
-                inquiry.getStatus().name(),
-                inquiry.getCreatedAt()
-        );
+        return PageResponse.of(inquiries, InquirySummaryResponse::of);
     }
 }
