@@ -20,6 +20,7 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataRetrievalFailureException;
@@ -70,12 +71,15 @@ class WithdrawalServiceTest {
 
     @BeforeEach
     void setUp() {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        when(redis.execute(org.mockito.ArgumentMatchers.<org.springframework.data.redis.core.script.RedisScript<Long>>any(),
+                org.mockito.ArgumentMatchers.anyList())).thenReturn(1L, 2L, 3L, 4L, 5L, 6L);
         service = new WithdrawalService(
                 users,
                 credentials,
                 sessions,
                 passwordEncoder,
-                new RateLimiter(clock),
+                new RateLimiter(redis),
                 clock,
                 personalInfo
         );
