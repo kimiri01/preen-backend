@@ -55,12 +55,14 @@ public class LocalDiskStorageClient implements StorageClient {
         return publicPrefix() + storedValue;
     }
 
+    /** 이 서버의 업로드 URL이면 key만 남기고, 저장할 수 없는 값이면 INVALID_IMAGE로 막는다. */
     @Override
     public String toKey(String value) {
-        if (value != null && value.startsWith(publicPrefix())) {
-            return value.substring(publicPrefix().length());
-        }
-        return value;
+        String key = value != null && value.startsWith(publicPrefix())
+                ? value.substring(publicPrefix().length())
+                : value;
+        return ImageKeyRule.requireStorable(key);
+
     }
 
     private String publicPrefix() {

@@ -23,14 +23,14 @@ public class MyReviewQueryService {
      * 내 예약에 남긴 리뷰를 돌려준다. 아직 리뷰를 남기지 않았으면 null.
      * 숨김(HIDDEN) 처리된 리뷰도 작성자 본인에게는 보여 준다 (다시 작성할 수 없으므로).
      */
-    public ReviewResponse getMyReview(long userId, String reservationNo) {
-        // 남의 예약도 "없음"으로 응답해서 예약번호가 있는지 알려 주지 않는다
-        ReviewTarget target = reviewReservations.findByReservationNo(reservationNo)
+    public ReviewResponse getMyReview(long userId, long reservationId) {
+        // 남의 예약도 "없음"으로 응답해서 예약이 있는지 알려 주지 않는다
+        ReviewTarget target = reviewReservations.findByReservationId(reservationId)
                 .filter(reservation -> reservation.isOwnedBy(userId))
                 .orElseThrow(() -> new BusinessException(ReviewErrorCode.RESERVATION_NOT_FOUND));
 
         return reviews.findByReservationId(target.reservationId())
-                .map(review -> ReviewResponse.of(review, reservationNo))
+                .map(review -> ReviewResponse.of(review, target.reservationNo()))
                 .orElse(null);
     }
 }

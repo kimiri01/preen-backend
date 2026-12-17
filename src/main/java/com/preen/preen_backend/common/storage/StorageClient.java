@@ -28,7 +28,8 @@ public interface StorageClient {
 
     /**
      * 프론트가 보낸 이미지 값(업로드 응답 URL, key, 샘플 경로)을 DB에 저장할 값으로 바꾼다.
-     * 이 저장소가 발급한 URL이면 key만 남기고, 그 밖의 값은 그대로 돌려준다.
+     * 이 저장소가 발급한 URL이면 key만 남긴다. 업로드한 사진 key(images/...)만 받고,
+     * 그 밖의 값(외부 주소, 예시 사진 경로 등)은 BusinessException(StorageErrorCode.INVALID_IMAGE)으로 막는다.
      */
     String toKey(String value);
 }

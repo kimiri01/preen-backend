@@ -25,9 +25,9 @@ public class ReviewCommandService {
      * 같은 예약으로 동시에 두 번 요청하면 DB 유니크 키(uk_reviews_reservation)가 한 건만 남기고, 나머지는 "이미 작성함" 오류로 바꾼다.
      * 그래서 이 메서드에는 @Transactional을 붙이지 않는다 (저장 실패가 바깥 트랜잭션을 망치지 않게).
      */
-    public ReviewResponse createReview(long userId, String reservationNo, ReviewCreateRequest request) {
-        // 남의 예약도 "없음"으로 응답해서 예약번호가 있는지 알려 주지 않는다
-        ReviewTarget target = reviewReservations.findByReservationNo(reservationNo)
+    public ReviewResponse createReview(long userId, long reservationId, ReviewCreateRequest request) {
+        // 남의 예약도 "없음"으로 응답해서 예약이 있는지 알려 주지 않는다
+        ReviewTarget target = reviewReservations.findByReservationId(reservationId)
                 .filter(reservation -> reservation.isOwnedBy(userId))
                 .orElseThrow(() -> new BusinessException(ReviewErrorCode.RESERVATION_NOT_FOUND));
 
@@ -46,6 +46,6 @@ public class ReviewCommandService {
         } catch (DataIntegrityViolationException savedAtTheSameTime) {
             throw new BusinessException(ReviewErrorCode.REVIEW_ALREADY_EXISTS);
         }
-        return ReviewResponse.of(review, reservationNo);
+        return ReviewResponse.of(review, target.reservationNo());
     }
 }

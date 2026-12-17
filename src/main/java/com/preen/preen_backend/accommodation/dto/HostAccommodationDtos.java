@@ -13,7 +13,7 @@ import java.util.List;
 //host 페이지에서 사용하는 accommodation 요청, 응답 모음
 public final class HostAccommodationDtos {
 
-    private static final String BLANK_ONLY = ".*\\S.*";
+    private static final String BLANK_ONLY = "\\s*+\\S.*";
 
 
     private HostAccommodationDtos(){

@@ -39,7 +39,7 @@ public class ReservationDtos {
             @NotNull(message = "체크아웃 날짜를 입력해 주세요.") LocalDate checkOut,
             @NotNull @Min(value = 1, message = "인원은 1명 이상이어야 합니다.")
             @Max(value = 100, message = "인원이 너무 많습니다.") Integer guestCount,
-            @Size(max = 50) @Pattern(regexp = ".*\\S.*", message = "예약자 이름을 입력해 주세요.") String guestName,
+            @Size(max = 50) @Pattern(regexp = "\\s*+\\S.*", message = "예약자 이름을 입력해 주세요.") String guestName,
             @Pattern(regexp = "^[0-9\\-+ ]{9,20}$", message = "전화번호 형식이 올바르지 않습니다.") String guestPhone
     ) {
     }
@@ -157,7 +157,7 @@ public class ReservationDtos {
     }
 
     public record HostReservationSummary(
-
+            Long id,
             String reservationNo,
             Long accommodationId,
             String accommodationName,
@@ -172,7 +172,7 @@ public class ReservationDtos {
             OffsetDateTime createdAt
     ) {
         public static HostReservationSummary of(Reservation r, RoomInfo room) {
-            return new HostReservationSummary( r.getReservationNo(), room.accommodationId(),
+            return new HostReservationSummary(r.getId(), r.getReservationNo(), room.accommodationId(),
                     room.accommodationName(), r.getRoomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(),
                     r.getGuestCount(), r.getGuestName(), r.getTotalPrice(), r.getStatus().name(), toKst(r.getCreatedAt()));
 
@@ -182,6 +182,7 @@ public class ReservationDtos {
 
 
     public record HostReservationDetail(
+            Long id,
             String reservationNo,
             Long accommodationId,
             String accommodationName,
@@ -202,7 +203,7 @@ public class ReservationDtos {
         /** 호스트가 보는 예약 상세. refund는 환불이 없었으면 null. */
         public static HostReservationDetail of(Reservation r, RoomInfo room, List<ReservationPriceItem> items,
                                                RefundInfo refund) {
-            return new HostReservationDetail(r.getReservationNo(), room.accommodationId(), room.accommodationName(),
+            return new HostReservationDetail(r.getId(), r.getReservationNo(), room.accommodationId(), room.accommodationName(),
                     r.getRoomId(), room.roomName(), r.getCheckIn(), r.getCheckOut(), r.getGuestCount(),
                     r.getGuestName(), r.getGuestPhone(), r.getTotalPrice(), r.getStatus().name(),
                     toKst(r.getCancelledAt()), toKst(r.getCreatedAt()),

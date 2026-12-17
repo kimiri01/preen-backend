@@ -65,11 +65,11 @@ public class ReservationController {
     }
 
 
-    /** 호스트 본인 숙소의 예약 상세. HOST 전용. */
-    @GetMapping("/api/host/reservations/{reservationNo}")
+    /** 호스트 본인 숙소의 예약 상세. HOST 전용. 예약 ID(숫자)로 조회한다. */
+    @GetMapping("/api/host/reservations/{reservationId:\\d+}")
     public ApiResponse<HostReservationDetail> getDetailForHost(@AuthenticationPrincipal AuthenticatedUser authUser,
-                                          @PathVariable String reservationNo){
-        return ApiResponse.ok(hostReservationQueryService.getDetailForHost(authUser.userId(),reservationNo));
+                                          @PathVariable("reservationId") Long reservationId){
+        return ApiResponse.ok(hostReservationQueryService.getDetailForHost(authUser.userId(), reservationId));
     }
 
     /** 예약 취소. 결제된 예약이면 환불정책에 따라 환불하고, 응답의 refund에 환불 내역을 담는다. 본문은 없어도 된다. */

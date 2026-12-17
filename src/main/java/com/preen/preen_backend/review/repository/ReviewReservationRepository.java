@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * 리뷰에 필요한 예약 정보를 읽는다. 리뷰를 쓸 예약을 예약번호로 찾고(숙소 ID는 객실(rooms)에서 가져온다),
+ * 리뷰에 필요한 예약 정보를 읽는다. 리뷰를 쓸 예약을 예약 ID로 찾고(숙소 ID는 객실(rooms)에서 가져온다),
  * 리뷰 목록에 보여 줄 체크아웃 날짜를 읽는다.
  * 예약·숙소 기능의 Entity에 의존하지 않도록 필요한 값만 SQL로 읽는다 (payment의 PaymentReservationRepository와 같은 방식).
  */
@@ -20,17 +20,18 @@ public class ReviewReservationRepository {
 
     private final JdbcClient jdbcClient;
 
-    /** 예약번호로 리뷰 대상 예약을 찾는다. */
-    public Optional<ReviewTarget> findByReservationNo(String reservationNo) {
+    /** 예약 ID로 리뷰 대상 예약을 찾는다. */
+    public Optional<ReviewTarget> findByReservationId(long reservationId) {
         return jdbcClient.sql("""
-                SELECT r.id, r.user_id, r.status, r.check_out, rm.accommodation_id
+                SELECT r.id, r.reservation_no, r.user_id, r.status, r.check_out, rm.accommodation_id
                 FROM reservations r
                 JOIN rooms rm ON rm.id = r.room_id
-                WHERE r.reservation_no = :reservationNo
+                WHERE r.id = :reservationId
                 """)
-                .param("reservationNo", reservationNo)
+                .param("reservationId", reservationId)
                 .query((row, rowNum) -> new ReviewTarget(
                         row.getLong("id"),
+                        row.getString("reservation_no"),
                         row.getLong("user_id"),
                         row.getString("status"),
                         row.getObject("check_out", LocalDate.class),
@@ -55,6 +56,7 @@ public class ReviewReservationRepository {
     /** 리뷰를 쓸 예약의 정보 */
     public record ReviewTarget(
             long reservationId,
+            String reservationNo,
             long userId,
             String status,
             LocalDate checkOut,

@@ -67,9 +67,15 @@ public class S3StorageClient implements StorageClient {
                 .toString();
     }
 
-    /** 이 버킷의 S3 URL(Presigned URL 포함)이면 key만 남긴다. 예: https://버킷.s3.ap-northeast-2.amazonaws.com/images/a.jpg?X-Amz-... → images/a.jpg */
+
+    /** 이 버킷의 S3 URL(Presigned URL포함)이면 key만 남기고, 저장할 수 없는 값이면 INVALID_IMAGE로 막는다. */
     @Override
-    public String toKey(String value) {
+    public String toKey(String value){
+        return ImageKeyRule.requireStorable(stripThisBucketUrl(value));
+    }
+
+    /** 이 버킷의 S3 URL(Presigned URL 포함)이면 key만 남긴다. 예: https://버킷.s3.ap-northeast-2.amazonaws.com/images/a.jpg?X-Amz-... → images/a.jpg */
+    private String stripThisBucketUrl(String value){
         if (value == null || !value.startsWith("https://")) {
             return value;
         }
